@@ -1,7 +1,10 @@
 'use strict';
 /* HTCQA – core app: sign-up/login, student tests, results, PDF, contact admin.
    All marking, shuffling and rules are enforced by the database, not by this file. */
-const CFG = {url: 'https://hujnxleagbhlifqzmvfb.supabase.co', key: 'sb_publishable_M5j0rxx2aEnJemI-zLBOsA_H6o5ssR2'};
+const CFG = {url: 'https://hujnxleagbhlifqzmvfb.supabase.co', key: 'sb_publishable_M5j0rxx2aEnJemI-zLBOsA_H6o5ssR2',
+  mail: 'https://script.google.com/macros/s/AKfycbwRAk0ELz6Zu16R4KhWRe6RQiyQZpqo6qpGqXBooafuAnmbyPhbOQKjMrG-YFkY4u9Z/exec'};   // Google mail-bridge address; filled in after the email setup step
+const HASH = location.hash || '';
+const RECOVERY = /type=recovery/.test(HASH), LINKERR = /error_code=|error=access_denied/.test(HASH);
 const AG = ['4-5', '6-8', '9-12', '13-15', '16-19'];
 const REM = 'htcqa_remember';
 const RN = {student: 'Student', tutor: 'Tutor', coadmin: 'Co-admin', super: 'Super Admin'};
@@ -13,7 +16,7 @@ const store = {
   removeItem: k => { try { sessionStorage.removeItem(k); localStorage.removeItem(k); } catch (e) {} }
 };
 const sb = window.supabase.createClient(CFG.url, CFG.key,
-  {auth: {storage: store, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false}});
+  {auth: {storage: store, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true}});
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -41,29 +44,55 @@ function form(fs) {
   return fs.map(f => {
     const k = f[0], v = F[k] || '';
     const i = f[2] === 's'
-      ? '<select data-k="' + k + '"><option value="">Select…</option>' + f[3].map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>'
+      ? '<select data-k="' + k + '"' + (k === 'age_group' && F.mode === 'stu' ? ' data-rr="1"' : '') + '><option value="">Select…</option>' + f[3].map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>'
       : '<input data-k="' + k + '" type="' + (f[2] || 'text') + '" value="' + esc(v) + '" maxlength="120" autocomplete="' + (k === 'password' ? (F.mode === 'login' ? 'current-password' : 'new-password') : k === 'password2' ? 'new-password' : k === 'email' ? 'username' : 'off') + '">';
     return '<label>' + f[1] + ' *</label>' + i;
   }).join('');
 }
+const fsStu = () => F.age_group === '4-5' ? FS.flatMap(f => f[0] === 'age_group' ? [f, ['guardian_name', 'Parent / guardian full name']] : [f]) : FS;
 const noteH = () => N ? '<div class="' + (N.k === 'ok' ? 'ok2' : 'err') + '">' + esc(N.s) + '</div>' : '';
 const fail = s => { N = {k: 'err', s: s}; busy = false; R(); };
 
 function authH() {
+  if (F.mode === 'forgot' || F.mode === 'reset') return resetH();
   const m = F.mode, tabs = [['login', 'Log in'], ['stu', 'Student sign-up'], ['tut', 'Tutor / Co-admin']];
   let h = '<div class="card"><div class="tabs">' + tabs.map(x => '<button class="tab' + (m === x[0] ? ' on' : '') + '" data-a="mode" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
-  h += m === 'login' ? form([['email', 'Email address', 'email'], ['password', 'Password', 'password']]) + '<p class="mu">Your password must contain letters and numbers (at least 8 characters).</p>' : form(m === 'stu' ? FS : FT);
-  if (m === 'stu') h += PRIV + '<label class="chk"><input type="checkbox" data-k="consent"' + (F.consent ? ' checked' : '') + '><span>I am 18 or older, or my parent/guardian has agreed to my details being used as described in the privacy note. *</span></label>';
+  h += m === 'login' ? form([['email', 'Email address', 'email'], ['password', 'Password', 'password']]) + '<p class="mu">Your password must contain letters and numbers (at least 8 characters).</p><p class="mu"><a href="#" data-a="forgot">Forgot your password?</a></p>' : form(m === 'stu' ? fsStu() : FT);
+  if (m === 'stu') h += PRIV + '<label class="chk"><input type="checkbox" data-k="consent"' + (F.consent ? ' checked' : '') + '><span>' + (F.age_group === '4-5' ? 'I am the parent/guardian of this child and I agree to the child\'s details being used as described in the privacy note. *' : 'I am 18 or older, or my parent/guardian has agreed to my details being used as described in the privacy note. *') + '</span></label>';
   h += '<label class="chk"><input type="checkbox" data-k="remember"' + (F.remember ? ' checked' : '') + '><span>Remember me on this device</span></label>' + noteH();
   h += '<div style="margin-top:12px"><button class="btn" data-a="' + (m === 'login' ? 'login' : 'signup') + '"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Please wait…' : m === 'login' ? 'Log in' : m === 'stu' ? 'Sign up' : 'Send application') + '</button></div>';
   if (m !== 'login') h += '<p class="mu">Fields marked * are compulsory. You sign up only once; afterwards you log in with your email and password.</p>';
   return h + '</div>';
 }
+function resetH() {
+  const r = F.mode === 'reset';
+  return '<div class="card"><h2>' + (r ? 'Choose a new password' : 'Forgot your password?') + '</h2>' +
+    (r ? form([['password', 'New password (at least 8 characters, with letters and numbers)', 'password'], ['password2', 'Confirm new password', 'password']])
+       : '<p class="mu">Enter the email address you signed up with. We will email you a link to choose a new password. Check your spam folder if it does not arrive.</p>' + form([['email', 'Email address', 'email']])) +
+    noteH() + '<div style="margin-top:12px"><button class="btn" data-a="' + (r ? 'doreset' : 'sendreset') + '"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Please wait…' : r ? 'Save new password' : 'Send reset link') + '</button> ' +
+    (r ? '' : '<button class="btn sec" data-a="mode" data-v="login">Back to log in</button>') + '</div></div>';
+}
+ACT.forgot = () => { F = {mode: 'forgot'}; N = null; R(); };
+ACT.sendreset = async () => {
+  const em = (F.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return fail('Enter a valid email address.');
+  busy = true; N = null; R();
+  await sb.auth.resetPasswordForEmail(em, {redirectTo: location.origin + location.pathname}).catch(() => {});
+  busy = false; F = {mode: 'login'}; N = {k: 'ok', s: 'If that email is registered, a reset link has been sent. It may take a few minutes; check your spam folder too.'}; R();
+};
+ACT.doreset = async () => {
+  if (!F.password || F.password.length < 8 || !/[A-Za-z]/.test(F.password) || !/[0-9]/.test(F.password)) return fail('Your password must be at least 8 characters and contain both letters and numbers.');
+  if (F.password !== F.password2) return fail('The two passwords do not match.');
+  busy = true; N = null; R();
+  const {error} = await sb.auth.updateUser({password: F.password});
+  if (error) return fail('Could not change the password. The link may have expired; please request a new one.');
+  await sb.auth.signOut(); busy = false; F = {mode: 'login'}; N = {k: 'ok', s: 'Password changed. Please log in with your new password.'}; R();
+};
 function normPhone(p) { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('234') && d.length === 13) d = '0' + d.slice(3); return /^[0-9]{10,15}$/.test(d) ? d : null; }
 
 ACT.mode = d => { F = {mode: d.v}; N = null; R(); };
 ACT.signup = async () => {
-  const stu = F.mode === 'stu', fs = stu ? FS : FT; N = null;
+  const stu = F.mode === 'stu', fs = stu ? fsStu() : FT; N = null;
   if (fs.some(f => !String(F[f[0]] || '').trim())) return fail('All fields marked * are compulsory. Please complete every field.');
   const ph = normPhone(F.phone), em = F.email.trim().toLowerCase();
   if (!ph) return fail('Enter a valid phone number.');
@@ -74,7 +103,7 @@ ACT.signup = async () => {
   if (stu && !F.consent) return fail('Please tick the consent box to continue.');
   const meta = {apply_as: stu ? 'student' : F.apply_as, first_name: F.first_name.trim(), last_name: F.last_name.trim(), gender: F.gender,
     age_group: F.age_group, province: F.province.trim(), zone: F.zone.trim(), phone: ph};
-  if (stu) meta.consent = 'true'; else meta.parish = F.parish.trim();
+  if (stu) { meta.consent = 'true'; if (F.age_group === '4-5') meta.guardian_name = F.guardian_name.trim(); } else meta.parish = F.parish.trim();
   busy = true; R();
   try { localStorage.setItem(REM, F.remember ? '1' : '0'); } catch (e) {}
   const {data, error} = await sb.auth.signUp({email: em, password: F.password, options: {data: meta}});
@@ -233,8 +262,8 @@ LOAD.results = async () => {
 };
 V.results = () => {
   const G = Object.values(grp(D.res || []));
-  let h = '<div class="card"><div class="row sp"><div><h2>My results</h2><div class="mu">Grand score = total correct answers across all subjects under a title, divided by total questions.</div></div>' +
-    '<div class="row"><button class="btn" data-a="pdf"' + (G.length ? '' : ' disabled') + '>Download PDF</button><button class="btn sec" disabled title="Available after email setup">Email me the PDF (soon)</button></div></div></div>';
+  let h = noteH() + '<div class="card"><div class="row sp"><div><h2>My results</h2><div class="mu">Grand score = total correct answers across all subjects under a title, divided by total questions.</div></div>' +
+    '<div class="row"><button class="btn" data-a="pdf"' + (G.length ? '' : ' disabled') + '>Download PDF</button><button class="btn sec" data-a="mailpdf"' + (G.length && CFG.mail ? '' : ' disabled') + '>Email me the PDF</button></div></div></div>';
   if (!G.length) h += '<div class="card mu">You have not completed any test yet.</div>';
   G.forEach(g => {
     const p = g.tt ? Math.round(g.sc / g.tt * 1000) / 10 : 0, rk = (D.rank || {})[g.key];
@@ -244,6 +273,18 @@ V.results = () => {
       (rk ? '<p class="mu">Your position in age group ' + esc(me.age_group) + ': <b>' + ordn(rk.rank) + '</b> out of ' + rk.of + '</p>' : '') + '</div>';
   });
   return h;
+};
+ACT.mailpdf = async () => {
+  if (!CFG.mail) return;
+  N = {k: 'ok', s: 'Sending… please wait.'}; R();
+  try {
+    const {data: {session}} = await sb.auth.getSession();
+    const r = await fetch(CFG.mail, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({kind: 'result', token: session && session.access_token})});
+    const j = await r.json();
+    N = j.ok ? {k: 'ok', s: 'Done. Your result was sent to ' + me.email + '. Check your spam folder if you do not see it.'}
+      : {k: 'err', s: j.error === 'limit' ? 'You can email your result up to 3 times a day. Please try again tomorrow.' : j.error === 'busy' ? 'Email is busy right now. Please try again later.' : 'Could not send the email. Please try again, or download the PDF instead.'};
+  } catch (e) { N = {k: 'err', s: 'Could not send the email. Please try again, or download the PDF instead.'}; }
+  R();
 };
 ACT.pdf = () => {
   if (!window.jspdf) { N = {k: 'err', s: 'PDF tool did not load.'}; return R(); }
@@ -291,4 +332,12 @@ function onIn(e) {
 document.addEventListener('input', onIn); document.addEventListener('change', onIn);
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && !me && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') ACT[F.mode === 'login' ? 'login' : 'signup'](); });
 sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && me) { me = null; T = null; F = {mode: 'login'}; R(); } });
-(async () => { await loadMe(); if (me) await enter(); else R(); })();
+(async () => {
+  if (RECOVERY) {
+    await sb.auth.getSession();
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    F = {mode: 'reset'}; return R();
+  }
+  if (LINKERR) { try { history.replaceState(null, '', location.pathname); } catch (e) {} N = {k: 'err', s: 'That link has expired or was already used. Please request a new one using Forgot your password.'}; }
+  await loadMe(); if (me) await enter(); else R();
+})();
