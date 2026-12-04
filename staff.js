@@ -6,11 +6,12 @@
     pend: [], act: [], rows: null, msgs: [], found: null, who: null, att: []};
   const TITLES = ['ZEAL (Sunday School Manual)', 'Bible Quiz', 'Others'];
   const TYPES = {mcq: 'Multiple choice', tf: 'True / False', fill: 'Fill in the blank'};
+  const isSuper = () => me && me.role === 'super';
   const isAd = () => me && (me.role === 'super' || me.role === 'coadmin');
   const TN = t => t.title === 'Others' ? 'Others – ' + (t.title_other || '') : t.title;
   const ok = s => { S.msg = {k: 'ok', s: s}; }, bad = s => { S.msg = {k: 'err', s: s}; };
   const note = () => S.msg ? '<div class="' + (S.msg.k === 'ok' ? 'ok2' : 'err') + '">' + esc(S.msg.s) + '</div>' : '';
-  const SAFE = /^(Not enough|Choose at least|Allowed time|Students have already|Unpublish|There can only|Only the Super|No pending|Not allowed|No attempt|Person not found|Invalid number)/;
+  const SAFE = /^(Not enough|Choose at least|Allowed time|Students have already|Unpublish|There can only|Only the Super|No pending|Not allowed|No attempt|Person not found|Invalid number|The Super Admin account|Test not found|Question not found|Not enough questions would)/;
   const fe = e => {
     if (e && e.code === '23503') return 'This test already has student results, so it cannot be deleted.';
     const m = (e && e.message) || ''; return SAFE.test(m) ? m : 'Something went wrong. Please try again.';
@@ -228,12 +229,29 @@
     Object.keys(G).forEach(g => {
       h += '<div class="card"><h3>' + esc(g) + '</h3>' + G[g].map(t => {
         const mine = t.created_by === me.id, by = mine ? 'you' : (isAd() ? (S.names[t.created_by] || 'unknown') : 'another tutor');
-        let r = '<div class="item"><div class="row sp"><div>' + esc(t.subject) + ' <span class="pill">' + (t.status === 'published' ? 'Published' : 'Draft') + '</span><div class="mu">Ages ' + esc(t.age_group) + ' · by ' + esc(by) + '</div></div><div class="row"><button class="btn sec" data-a="viewq" data-v="' + t.id + '">' + (S.open === t.id ? 'Hide' : 'View') + ' questions</button>' + ((mine || isAd()) ? '<button class="btn sec" data-a="open" data-v="' + t.id + '">Edit</button>' : '') + '</div></div>';
-        if (S.open === t.id) { const q = S.openQs[t.id] || []; r += '<ol>' + q.slice(0, 300).map(x => '<li>' + esc(x.body) + ' <span class="mu">(' + TYPES[x.qtype] + ')</span></li>').join('') + '</ol>' + (q.length ? '' : '<div class="mu">No questions yet.</div>'); }
+        let r = '<div class="item"><div class="row sp"><div>' + esc(t.subject) + ' <span class="pill">' + (t.status === 'published' ? 'Published' : 'Draft') + '</span><div class="mu">Ages ' + esc(t.age_group) + ' · by ' + esc(by) + '</div></div><div class="row"><button class="btn sec" data-a="viewq" data-v="' + t.id + '">' + (S.open === t.id ? 'Hide' : 'View') + ' questions</button>' + ((mine || isAd()) ? '<button class="btn sec" data-a="open" data-v="' + t.id + '">Edit</button>' : '') + (isSuper() ? (S.cf === 'T:' + t.id ? '<button class="btn del" data-a="sdeltest" data-v="' + t.id + '">Yes, delete for ever</button><button class="btn sec" data-a="sdelno">Cancel</button>' : '<button class="btn del" data-a="sdelask" data-v="T:' + t.id + '">Delete for ever</button>') : '') + '</div></div>' + (S.cf === 'T:' + t.id ? '<div class="err">This permanently deletes this test, ALL its questions and EVERY student result for it. It cannot be undone.</div>' : '');
+        if (S.open === t.id) { const q = S.openQs[t.id] || []; r += '<ol>' + q.slice(0, 300).map(x => '<li>' + esc(x.body) + ' <span class="mu">(' + TYPES[x.qtype] + ')</span>' + (isSuper() ? (S.cf === 'Q:' + x.id ? ' <button class="btn del" data-a="sdelq" data-v="' + x.id + '">Confirm delete</button> <button class="btn sec" data-a="sdelno">Cancel</button>' : ' <button class="btn del" data-a="sdelask" data-v="Q:' + x.id + '">Delete</button>') : '') + '</li>').join('') + '</ol>' + (q.length ? '' : '<div class="mu">No questions yet.</div>'); }
         return r + '</div>';
       }).join('') + '</div>';
     });
     return h;
+  };
+  acts.sdelask = d => { S.cf = d.v; S.msg = null; R(); };
+  acts.sdelno = () => { S.cf = null; R(); };
+  acts.sdeltest = async d => {
+    const r = await sb.rpc('super_delete_test', {p_test: d.v}); S.cf = null;
+    if (r.error) bad(fe(r.error)); else { const x = r.data || {}; ok('Test deleted for ever (' + (x.questions || 0) + ' questions and ' + (x.results || 0) + ' student results removed).'); }
+    go(view);
+  };
+  acts.sdelq = async d => {
+    const r = await sb.rpc('super_delete_question', {p_question: d.v}); S.cf = null;
+    if (r.error) { bad(fe(r.error)); return R(); }
+    ok('Question deleted for ever.'); S.openQs = {}; S.open = null; go(view);
+  };
+  acts.sdeluser = async d => {
+    const r = await sb.rpc('super_delete_user', {p_user: d.v}); S.cf = null;
+    if (r.error) { bad(fe(r.error)); return R(); }
+    ok('User deleted for ever.'); try { await loadUsers(); } catch (e) {} R();
   };
   acts.viewq = async d => {
     if (S.open === d.v) { S.open = null; return R(); }
@@ -425,10 +443,11 @@
       '<select data-k="u_age">' + o(AG.map(a => [a, 'Ages ' + a]), F.u_age, 'All age groups') + '</select>' +
       '<select data-k="u_status">' + o([['active', 'Active'], ['pending', 'Pending'], ['rejected', 'Rejected'], ['suspended', 'Suspended']], F.u_status, 'All statuses') + '</select></div>' +
       '<div class="row" style="margin-top:10px"><button class="btn" data-a="usearch">Search</button><button class="btn sec" data-a="uxl">Download Excel</button></div>' + note() + '</div>';
-    h += '<div class="card"><div class="mu">' + (U.n ? 'Showing ' + from + '–' + to + ' of ' + U.n : 'No users found.') + '</div>';
+    const cu = S.cf && S.cf.slice(0, 2) === 'U:' ? U.rows.find(u => 'U:' + u.id === S.cf) : null;
+    h += (cu ? '<div class="card"><div class="err">Delete ' + esc(cu.first_name + ' ' + cu.last_name) + ' for ever? Their login, profile, results and messages are erased and cannot be recovered. Any tests they prepared are kept and passed to you.</div></div>' : '') + '<div class="card"><div class="mu">' + (U.n ? 'Showing ' + from + '–' + to + ' of ' + U.n : 'No users found.') + '</div>';
     if (U.rows.length) {
-      h += '<div class="tw"><table><tr><th>Name</th><th>Role</th><th>Status</th><th>Age group</th><th>Gender</th><th>Phone</th><th>Email</th><th>Zone</th><th>Province</th><th>Parish</th><th>Joined</th></tr>' +
-        U.rows.map(u => '<tr><td>' + esc(u.first_name + ' ' + u.last_name) + '</td><td>' + esc(RN[u.role] || u.role) + '</td><td>' + esc(u.status) + '</td><td>' + esc(u.age_group) + '</td><td>' + esc(u.gender) + '</td><td>' + esc(u.phone) + '</td><td>' + esc(u.email) + '</td><td>' + esc(u.zone) + '</td><td>' + esc(u.province) + '</td><td>' + esc(u.parish || '') + '</td><td>' + dt(u.created_at) + '</td></tr>').join('') + '</table></div>';
+      h += '<div class="tw"><table><tr><th>Name</th><th>Role</th><th>Status</th><th>Age group</th><th>Gender</th><th>Phone</th><th>Email</th><th>Zone</th><th>Province</th><th>Parish</th><th>Joined</th>' + (isSuper() ? '<th></th>' : '') + '</tr>' +
+        U.rows.map(u => '<tr><td>' + esc(u.first_name + ' ' + u.last_name) + '</td><td>' + esc(RN[u.role] || u.role) + '</td><td>' + esc(u.status) + '</td><td>' + esc(u.age_group) + '</td><td>' + esc(u.gender) + '</td><td>' + esc(u.phone) + '</td><td>' + esc(u.email) + '</td><td>' + esc(u.zone) + '</td><td>' + esc(u.province) + '</td><td>' + esc(u.parish || '') + '</td><td>' + dt(u.created_at) + '</td>' + (isSuper() ? '<td>' + (u.role === 'super' ? '' : S.cf === 'U:' + u.id ? '<button class="btn del" data-a="sdeluser" data-v="' + u.id + '">Yes, delete</button> <button class="btn sec" data-a="sdelno">Cancel</button>' : '<button class="btn del" data-a="sdelask" data-v="U:' + u.id + '">Delete</button>') + '</td>' : '') + '</tr>').join('') + '</table></div>';
       h += '<div class="row" style="margin-top:10px"><button class="btn sec" data-a="upage" data-v="-1"' + (U.page ? '' : ' disabled') + '>Previous</button><button class="btn sec" data-a="upage" data-v="1"' + (to < U.n ? '' : ' disabled') + '>Next</button></div>';
     }
     return h + '</div>';
