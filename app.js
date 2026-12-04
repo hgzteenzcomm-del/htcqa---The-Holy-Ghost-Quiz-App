@@ -290,9 +290,16 @@ ACT.mailpdf = async () => {
   } catch (e) { N = {k: 'err', s: 'Could not send the email. Please try again, or download the PDF instead.'}; }
   R();
 };
-ACT.pdf = () => {
+const logoData = () => new Promise(res => {
+  const im = new Image();
+  im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 256; c.getContext('2d').drawImage(im, 0, 0, 256, 256); res(c.toDataURL('image/png')); } catch (e) { res(null); } };
+  im.onerror = () => res(null); im.src = 'img/logo-512.png';
+});
+ACT.pdf = async () => {
   if (!window.jspdf) { N = {k: 'err', s: 'PDF tool did not load.'}; return R(); }
+  const logo = await logoData();
   const d = new window.jspdf.jsPDF({unit: 'mm', format: 'a4'}); let y = 18;
+  if (logo) { try { d.addImage(logo, 'PNG', 92, 10, 26, 26); y = 44; } catch (e) {} }
   const line = (t, x, size, bold, al) => { d.setFont('helvetica', bold ? 'bold' : 'normal'); d.setFontSize(size || 10); d.text(String(t), x, y, al ? {align: al} : undefined); };
   const nl = n => { y += n; if (y > 275) { d.addPage(); y = 18; } };
   line('THE HOLY GHOST TEENZ COMMUNITY QUIZ APP (HTCQA)', 105, 13, true, 'center'); nl(7);
