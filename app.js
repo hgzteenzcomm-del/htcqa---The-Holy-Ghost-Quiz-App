@@ -20,6 +20,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&am
 const fmt = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 const dt = x => new Date(x).toLocaleDateString('en-GB', {day: '2-digit', month: 'short', year: 'numeric'});
 const ordn = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({1: 'st', 2: 'nd', 3: 'rd'}[n % 10] || 'th'));
+const wordsN = s => (String(s).match(/\S+/g) || []).length;
 const opts = a => a.map(x => [x, x]);
 const friendly = e => { const m = (e && e.message) || ''; return /already taken this test|not available|no questions|Students only|Too many messages/i.test(m) ? m : 'Something went wrong. Please try again.'; };
 
@@ -29,11 +30,11 @@ const ACT = {}, V = {}, LOAD = {};
 /* ---------- forms ---------- */
 const FS = [['first_name', 'First name'], ['last_name', 'Last name'], ['gender', 'Gender', 's', opts(['Male', 'Female'])],
   ['age_group', 'Age group', 's', opts(AG)], ['province', 'Province'], ['zone', 'Zone'], ['phone', 'Phone number', 'tel'],
-  ['email', 'Email address', 'email'], ['password', 'Password (at least 8 characters)', 'password'], ['password2', 'Confirm password', 'password']];
+  ['email', 'Email address', 'email'], ['email2', 'Confirm email address', 'email'], ['password', 'Password (at least 8 characters, with letters and numbers)', 'password'], ['password2', 'Confirm password', 'password']];
 const FT = [['apply_as', 'Applying as', 's', [['tutor', 'Tutor'], ['coadmin', 'Co-admin']]], ['first_name', 'First name'], ['last_name', 'Second name'],
-  ['gender', 'Gender', 's', opts(['Male', 'Female'])], ['phone', 'Phone number', 'tel'], ['email', 'Email address', 'email'],
+  ['gender', 'Gender', 's', opts(['Male', 'Female'])], ['phone', 'Phone number', 'tel'], ['email', 'Email address', 'email'], ['email2', 'Confirm email address', 'email'],
   ['age_group', 'Age group you teach', 's', opts(AG)], ['province', 'Province'], ['zone', 'Zone'], ['parish', 'Parish'],
-  ['password', 'Password (at least 8 characters)', 'password'], ['password2', 'Confirm password', 'password']];
+  ['password', 'Password (at least 8 characters, with letters and numbers)', 'password'], ['password2', 'Confirm password', 'password']];
 const PRIV = '<details class="priv"><summary>Privacy note</summary><p>HTCQA collects your name, gender, age group, province, zone, phone number and email only to run church quizzes, show you your results and contact you about them. Only church administrators can see your details. We do not sell or share them. To correct or delete your details, use Contact admin after you log in.</p></details>';
 
 function form(fs) {
@@ -51,7 +52,7 @@ const fail = s => { N = {k: 'err', s: s}; busy = false; R(); };
 function authH() {
   const m = F.mode, tabs = [['login', 'Log in'], ['stu', 'Student sign-up'], ['tut', 'Tutor / Co-admin']];
   let h = '<div class="card"><div class="tabs">' + tabs.map(x => '<button class="tab' + (m === x[0] ? ' on' : '') + '" data-a="mode" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
-  h += m === 'login' ? form([['email', 'Email address', 'email'], ['password', 'Password', 'password']]) : form(m === 'stu' ? FS : FT);
+  h += m === 'login' ? form([['email', 'Email address', 'email'], ['password', 'Password', 'password']]) + '<p class="mu">Your password must contain letters and numbers (at least 8 characters).</p>' : form(m === 'stu' ? FS : FT);
   if (m === 'stu') h += PRIV + '<label class="chk"><input type="checkbox" data-k="consent"' + (F.consent ? ' checked' : '') + '><span>I am 18 or older, or my parent/guardian has agreed to my details being used as described in the privacy note. *</span></label>';
   h += '<label class="chk"><input type="checkbox" data-k="remember"' + (F.remember ? ' checked' : '') + '><span>Remember me on this device</span></label>' + noteH();
   h += '<div style="margin-top:12px"><button class="btn" data-a="' + (m === 'login' ? 'login' : 'signup') + '"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Please wait…' : m === 'login' ? 'Log in' : m === 'stu' ? 'Sign up' : 'Send application') + '</button></div>';
@@ -67,7 +68,8 @@ ACT.signup = async () => {
   const ph = normPhone(F.phone), em = F.email.trim().toLowerCase();
   if (!ph) return fail('Enter a valid phone number.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return fail('Enter a valid email address.');
-  if (F.password.length < 8) return fail('Your password must be at least 8 characters.');
+  if (em !== F.email2.trim().toLowerCase()) return fail('The two email addresses do not match. Please check for typing mistakes.');
+  if (F.password.length < 8 || !/[A-Za-z]/.test(F.password) || !/[0-9]/.test(F.password)) return fail('Your password must be at least 8 characters and contain both letters and numbers.');
   if (F.password !== F.password2) return fail('The two passwords do not match.');
   if (stu && !F.consent) return fail('Please tick the consent box to continue.');
   const meta = {apply_as: stu ? 'student' : F.apply_as, first_name: F.first_name.trim(), last_name: F.last_name.trim(), gender: F.gender,
@@ -181,7 +183,7 @@ function takeH() {
   h += '<div class="card"><div class="mu">Question ' + (T.cur + 1) + ' of ' + n + '</div><h2>' + esc(q.body) + '</h2>';
   if (q.type === 'mcq') q.options.forEach((o, i) => { h += '<button class="opt' + (a === String(i) ? ' sel' : '') + '" data-a="pick" data-v="' + i + '">' + String.fromCharCode(65 + i) + '. ' + esc(o) + '</button>'; });
   else if (q.type === 'tf') ['True', 'False'].forEach(o => { h += '<button class="opt' + (a === o ? ' sel' : '') + '" data-a="pick" data-v="' + o + '">' + o + '</button>'; });
-  else h += '<input data-fill="1" maxlength="200" value="' + esc(a || '') + '" placeholder="Type your answer">';
+  else h += '<textarea data-fill="1" rows="5" maxlength="10000" placeholder="Type your answer (up to 1000 words)">' + esc(a || '') + '</textarea><div class="mu"><span id="wc">' + wordsN(a || '') + '</span> / 1000 words</div>';
   h += '<div class="row sp" style="margin-top:12px"><button class="btn sec" data-a="step" data-v="-1"' + (T.cur ? '' : ' disabled') + '>Previous</button><button class="btn sec" data-a="step" data-v="1"' + (T.cur === n - 1 ? ' disabled' : '') + '>Next</button></div>';
   h += '<div class="dots">' + T.qs.map((x, i) => '<button class="dot' + (isAns(x) ? ' ans' : '') + (i === T.cur ? ' cur' : '') + '" data-a="jump" data-v="' + i + '">' + (i + 1) + '</button>').join('') + '</div></div>';
   h += (T.err ? '<div class="err">' + esc(T.err) + '</div>' : '') + '<button class="btn" style="width:100%" data-a="confirm">Submit test</button>';
@@ -280,7 +282,11 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 function onIn(e) {
   const t = e.target;
   if (t.dataset.k) F[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value;
-  if (t.dataset.fill !== undefined && T && !T.done) { T.ans[T.qs[T.cur].id] = t.value; saveAns(); }
+  if (t.dataset.fill !== undefined && T && !T.done) {
+    if (wordsN(t.value) > 1000) t.value = t.value.trim().split(/\s+/).slice(0, 1000).join(' ');
+    T.ans[T.qs[T.cur].id] = t.value; saveAns();
+    const wc = $('#wc'); if (wc) wc.textContent = wordsN(t.value);
+  }
 }
 document.addEventListener('input', onIn); document.addEventListener('change', onIn);
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && !me && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') ACT[F.mode === 'login' ? 'login' : 'signup'](); });

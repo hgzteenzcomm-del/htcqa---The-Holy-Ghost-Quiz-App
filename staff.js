@@ -75,7 +75,7 @@
         out.push({qtype: 'mcq', body: body, options: q.o.map(o => o.slice(0, 300)), answer: String(i)});
       } else if (q.o.length === 1) skip.push('Only one option given: ' + short(q.q));
       else if (/^(true|false)$/i.test(a)) out.push({qtype: 'tf', body: body, options: null, answer: /^t/i.test(a) ? 'True' : 'False'});
-      else out.push({qtype: 'fill', body: body, options: null, answer: a.slice(0, 200)});
+      else out.push({qtype: 'fill', body: body, options: null, answer: a.slice(0, 10000)});
     };
     lines.forEach(l => {
       let m;
@@ -137,7 +137,7 @@
       '<label>Question</label><textarea data-k="q_body" rows="2" maxlength="1000">' + esc(F.q_body) + '</textarea>';
     if (ty === 'mcq') { h += '<label>Options (select the correct one)</label>'; for (let i = 0; i < 4; i++) h += '<div class="row" style="margin-bottom:6px;flex-wrap:nowrap"><input type="radio" name="qa" data-k="q_a" value="' + i + '" style="width:auto"' + ((F.q_a || '0') === String(i) ? ' checked' : '') + '><input data-k="q_o' + i + '" maxlength="300" value="' + esc(F['q_o' + i]) + '" placeholder="Option ' + String.fromCharCode(65 + i) + '"></div>'; }
     else if (ty === 'tf') h += '<label>Correct answer</label><select data-k="q_tf"><option' + (F.q_tf !== 'False' ? ' selected' : '') + '>True</option><option' + (F.q_tf === 'False' ? ' selected' : '') + '>False</option></select>';
-    else h += '<label>Accepted answer(s); separate alternatives with |</label><input data-k="q_fill" maxlength="200" value="' + esc(F.q_fill) + '">';
+    else h += '<label>Accepted answer(s); separate alternatives with |</label><textarea data-k="q_fill" rows="2" maxlength="10000">' + esc(F.q_fill) + '</textarea><div class="mu">Marking ignores capital letters, punctuation and extra spaces. A student may write up to 1000 words, but the whole answer must match one of your accepted answers.</div>';
     h += '<div style="margin-top:10px"><button class="btn" data-a="addq">Add question</button></div></div>';
     h += '<div class="card"><h3>Or upload many questions at once</h3><div class="mu">Upload a Word file (.docx) or paste text, laid out like this: number, question, options A to D, then the answer line. True/False and fill-in-the-blank questions need only the answer line. Keep each question on one line.</div>' +
       '<pre>1. Who built the ark?\nA. Moses\nB. Noah\nC. David\nD. Elijah\nAnswer: B\n\n2. God is faithful.\nAnswer: True\n\n3. Faith comes by ______ the word of God.\nAnswer: hearing</pre>' +
