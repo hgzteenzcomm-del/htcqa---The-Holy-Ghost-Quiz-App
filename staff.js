@@ -397,10 +397,60 @@
     if (t.dataset && t.dataset.wf !== undefined && t.files && t.files[0]) readFile(t.files[0]);
   });
 
+  /* ================= all users (admins only) ================= */
+  const UCOLS = 'id,role,status,first_name,last_name,gender,age_group,province,zone,parish,phone,email,created_at';
+  const UPAGE = 50;
+  const U = {rows: [], n: 0, page: 0};
+  function uquery(sel, opt) {
+    let q = sb.from('profiles').select(sel, opt);
+    if (F.u_role) q = q.eq('role', F.u_role);
+    if (F.u_age) q = q.eq('age_group', F.u_age);
+    if (F.u_status) q = q.eq('status', F.u_status);
+    const t = String(F.u_q || '').trim().split(/\s+/)[0].replace(/[^\p{L}\p{N}@._-]/gu, '');
+    if (t) q = q.or('first_name.ilike.%' + t + '%,last_name.ilike.%' + t + '%,phone.ilike.%' + t + '%,email.ilike.%' + t + '%');
+    return q.order('last_name').order('first_name').order('id');
+  }
+  async function loadUsers() {
+    const r = await uquery(UCOLS, {count: 'exact'}).range(U.page * UPAGE, U.page * UPAGE + UPAGE - 1);
+    if (r.error) throw r.error;
+    U.rows = r.data || []; U.n = r.count || 0;
+  }
+  load.users = async () => { U.page = 0; await loadUsers(); };
+  views.users = () => {
+    const o = (arr, v, ph) => '<option value="">' + ph + '</option>' + arr.map(x => '<option value="' + esc(x[0]) + '"' + (x[0] === v ? ' selected' : '') + '>' + esc(x[1]) + '</option>').join('');
+    const from = U.n ? U.page * UPAGE + 1 : 0, to = Math.min(U.n, (U.page + 1) * UPAGE);
+    let h = '<div class="card"><h2>All users</h2><div class="mu">Everyone who has signed up. Search by name, phone number or email (one word).</div>' +
+      '<div class="row" style="margin-top:8px"><input data-k="u_q" maxlength="60" placeholder="Search…" value="' + esc(F.u_q) + '" style="flex:1;min-width:160px">' +
+      '<select data-k="u_role">' + o(Object.keys(RN).map(k => [k, RN[k]]), F.u_role, 'All roles') + '</select>' +
+      '<select data-k="u_age">' + o(AG.map(a => [a, 'Ages ' + a]), F.u_age, 'All age groups') + '</select>' +
+      '<select data-k="u_status">' + o([['active', 'Active'], ['pending', 'Pending'], ['rejected', 'Rejected'], ['suspended', 'Suspended']], F.u_status, 'All statuses') + '</select></div>' +
+      '<div class="row" style="margin-top:10px"><button class="btn" data-a="usearch">Search</button><button class="btn sec" data-a="uxl">Download Excel</button></div>' + note() + '</div>';
+    h += '<div class="card"><div class="mu">' + (U.n ? 'Showing ' + from + '–' + to + ' of ' + U.n : 'No users found.') + '</div>';
+    if (U.rows.length) {
+      h += '<div class="tw"><table><tr><th>Name</th><th>Role</th><th>Status</th><th>Age group</th><th>Gender</th><th>Phone</th><th>Email</th><th>Zone</th><th>Province</th><th>Parish</th><th>Joined</th></tr>' +
+        U.rows.map(u => '<tr><td>' + esc(u.first_name + ' ' + u.last_name) + '</td><td>' + esc(RN[u.role] || u.role) + '</td><td>' + esc(u.status) + '</td><td>' + esc(u.age_group) + '</td><td>' + esc(u.gender) + '</td><td>' + esc(u.phone) + '</td><td>' + esc(u.email) + '</td><td>' + esc(u.zone) + '</td><td>' + esc(u.province) + '</td><td>' + esc(u.parish || '') + '</td><td>' + dt(u.created_at) + '</td></tr>').join('') + '</table></div>';
+      h += '<div class="row" style="margin-top:10px"><button class="btn sec" data-a="upage" data-v="-1"' + (U.page ? '' : ' disabled') + '>Previous</button><button class="btn sec" data-a="upage" data-v="1"' + (to < U.n ? '' : ' disabled') + '>Next</button></div>';
+    }
+    return h + '</div>';
+  };
+  acts.usearch = async () => { S.msg = null; U.page = 0; try { await loadUsers(); } catch (e) { bad('Could not load users.'); } R(); };
+  acts.upage = async d => { S.msg = null; U.page = Math.max(0, U.page + (+d.v)); try { await loadUsers(); } catch (e) { bad('Could not load users.'); } R(); };
+  acts.uxl = async () => {
+    if (typeof XLSX === 'undefined') { bad('The Excel tool did not load.'); return R(); }
+    let all; try { all = await pg((a, b) => uquery(UCOLS).range(a, b)); } catch (e) { bad('Could not download the list.'); return R(); }
+    if (!all.length) { bad('There are no users to download.'); return R(); }
+    const rows = [['No.', 'First name', 'Last name', 'Role', 'Status', 'Age group', 'Gender', 'Phone number', 'Email', 'Zone', 'Province', 'Parish', 'Joined']]
+      .concat(all.map((u, i) => [i + 1, cell(u.first_name), cell(u.last_name), RN[u.role] || u.role, u.status, u.age_group, u.gender, cell(u.phone), cell(u.email), cell(u.zone), cell(u.province), cell(u.parish || ''), dt(u.created_at)]));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Users');
+    const blob = new Blob([XLSX.write(wb, {bookType: 'xlsx', type: 'array'})], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const el = document.createElement('a'); el.href = URL.createObjectURL(blob); el.download = 'HTCQA_Users.xlsx';
+    document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(el.href), 4000);
+  };
+
   window.STAFF = {
     tabs: role => {
       const t = [['build', 'Set questions'], ['cat', 'Catalogue']];
-      if (role === 'coadmin' || role === 'super') t.push(['appr', 'Approvals'], ['res', 'Results'], ['msgs', 'Messages']);
+      if (role === 'coadmin' || role === 'super') t.push(['appr', 'Approvals'], ['res', 'Results'], ['users', 'All users'], ['msgs', 'Messages']);
       if (role === 'super') t.push(['reset', 'Reset a score']);
       return t;
     },

@@ -25,8 +25,9 @@ const dt = x => new Date(x).toLocaleDateString('en-GB', {day: '2-digit', month: 
 const ordn = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({1: 'st', 2: 'nd', 3: 'rd'}[n % 10] || 'th'));
 const wordsN = s => (String(s).match(/\S+/g) || []).length;
 const opts = a => a.map(x => [x, x]);
-const friendly = e => { const m = (e && e.message) || ''; return /already taken this test|not available|no questions|Students only|Too many messages/i.test(m) ? m : 'Something went wrong. Please try again.'; };
+const friendly = e => { const m = (e && e.message) || ''; return /already taken this test|not available|no questions|Students only|Too many messages|already registered to another|Please fill in every|A parent or guardian|Invalid phone/i.test(m) ? m : 'Something went wrong. Please try again.'; };
 
+let showPw = false;
 let me = null, view = '', F = {mode: 'login'}, N = null, busy = false, T = null, D = {}, timer = null;
 const ACT = {}, V = {}, LOAD = {};
 
@@ -43,9 +44,11 @@ const PRIV = '<details class="priv"><summary>Privacy note</summary><p>HTCQA coll
 function form(fs) {
   return fs.map(f => {
     const k = f[0], v = F[k] || '';
-    const i = f[2] === 's'
+    const pw = f[2] === 'password';
+    let i = f[2] === 's'
       ? '<select data-k="' + k + '"' + (k === 'age_group' && F.mode === 'stu' ? ' data-rr="1"' : '') + '><option value="">Select…</option>' + f[3].map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>'
       : '<input data-k="' + k + '" type="' + (f[2] || 'text') + '" value="' + esc(v) + '" maxlength="120" autocomplete="' + (k === 'password' ? (F.mode === 'login' ? 'current-password' : 'new-password') : k === 'password2' ? 'new-password' : k === 'email' ? 'username' : 'off') + '">';
+    if (pw) i = '<div class="pwrow">' + i.replace('type="password"', 'type="' + (showPw ? 'text' : 'password') + '"') + '<button type="button" class="pwb" data-a="pw">' + (showPw ? 'Hide' : 'Show') + '</button></div>';
     return '<label>' + f[1] + ' *</label>' + i;
   }).join('');
 }
@@ -56,7 +59,7 @@ const fail = s => { N = {k: 'err', s: s}; busy = false; R(); };
 function authH() {
   if (F.mode === 'forgot' || F.mode === 'reset') return resetH();
   const m = F.mode, tabs = [['login', 'Log in'], ['stu', 'Student sign-up'], ['tut', 'Tutor / Co-admin']];
-  let h = '<div class="card"><div class="tabs">' + tabs.map(x => '<button class="tab' + (m === x[0] ? ' on' : '') + '" data-a="mode" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
+  let h = '<div class="card"><img class="authlogo" src="img/logo.svg" alt="HTCQA"><div class="tabs">' + tabs.map(x => '<button class="tab' + (m === x[0] ? ' on' : '') + '" data-a="mode" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
   h += m === 'login' ? form([['email', 'Email address', 'email'], ['password', 'Password', 'password']]) + '<p class="mu">Your password must contain letters and numbers (at least 8 characters).</p><p class="mu"><a href="#" data-a="forgot">Forgot your password?</a></p>' : form(m === 'stu' ? fsStu() : FT);
   if (m === 'stu') h += PRIV + '<label class="chk"><input type="checkbox" data-k="consent"' + (F.consent ? ' checked' : '') + '><span>' + (F.age_group === '4-5' ? 'I am the parent/guardian of this child and I agree to the child\'s details being used as described in the privacy note. *' : 'I am 18 or older, or my parent/guardian has agreed to my details being used as described in the privacy note. *') + '</span></label>';
   h += '<label class="chk"><input type="checkbox" data-k="remember"' + (F.remember ? ' checked' : '') + '><span>Remember me on this device</span></label>' + noteH();
@@ -90,6 +93,7 @@ ACT.doreset = async () => {
 };
 function normPhone(p) { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('234') && d.length === 13) d = '0' + d.slice(3); return /^[0-9]{10,15}$/.test(d) ? d : null; }
 
+ACT.pw = () => { showPw = !showPw; document.querySelectorAll('input[data-k^="password"]').forEach(i => { i.type = showPw ? 'text' : 'password'; }); document.querySelectorAll('.pwb').forEach(b => { b.textContent = showPw ? 'Hide' : 'Show'; }); };
 ACT.mode = d => { F = {mode: d.v}; N = null; R(); };
 ACT.signup = async () => {
   const stu = F.mode === 'stu', fs = stu ? fsStu() : FT; N = null;
@@ -144,9 +148,9 @@ async function loadMe() {
 
 /* ---------- navigation ---------- */
 function tabs() {
-  if (me.role === 'student') return [['tests', 'Tests'], ['results', 'My results'], ['contact', 'Contact admin']];
+  if (me.role === 'student') return [['tests', 'Tests'], ['results', 'My results'], ['profile', 'My profile'], ['contact', 'Contact admin']];
   const t = window.STAFF ? window.STAFF.tabs(me.role) : [];
-  return me.role === 'super' ? t : t.concat([['contact', 'Contact admin']]);
+  return me.role === 'super' ? t.concat([['profile', 'My profile']]) : t.concat([['profile', 'My profile'], ['contact', 'Contact admin']]);
 }
 async function go(v) { view = v; N = null; busy = true; R(); try { if (LOAD[v]) await LOAD[v](); } catch (e) { N = {k: 'err', s: 'Could not load. Please try again.'}; } busy = false; R(); }
 function enter() { return go(me.role === 'student' ? 'tests' : tabs()[0][0]); }
@@ -306,6 +310,34 @@ ACT.pdf = () => {
     nl(5);
   });
   line('Generated on ' + dt(Date.now()), 14, 8); d.save('HTCQA_Result_' + me.first_name + '_' + me.last_name + '.pdf');
+};
+
+/* ---------- my profile ---------- */
+LOAD.profile = async () => {
+  await loadMe(); if (!me) return;
+  Object.assign(F, {p_first: me.first_name, p_last: me.last_name, p_gender: me.gender, p_age: me.age_group, p_province: me.province, p_zone: me.zone, p_phone: me.phone, p_parish: me.parish || '', p_guardian: me.guardian_name || ''});
+};
+V.profile = () => {
+  const stu = me.role === 'student', fld = (k, l, t) => '<label>' + l + ' *</label><input data-k="' + k + '" ' + (t ? 'type="' + t + '" ' : '') + 'maxlength="120" value="' + esc(F[k]) + '">';
+  const sel = (k, l, o, rr) => '<label>' + l + ' *</label><select data-k="' + k + '"' + (rr ? ' data-rr="1"' : '') + '>' + o.map(x => '<option' + (x === F[k] ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>';
+  let h = '<div class="card"><h2>My profile</h2><div class="mu">' + esc(RN[me.role]) + ' · ' + esc(me.email) + ' (your email is your login and cannot be changed here; use Contact admin if it must change).</div>' +
+    fld('p_first', 'First name') + fld('p_last', 'Last name') + sel('p_gender', 'Gender', ['Male', 'Female']) +
+    sel('p_age', stu ? 'Age group' : 'Age group you teach', AG, true) +
+    (stu ? '<div class="mu">Your age group decides which tests you can see. If you change it, you will see the tests of your new age group, and tests you already took stay in your results.</div>' : '') +
+    (stu && F.p_age === '4-5' ? fld('p_guardian', 'Parent / guardian full name') : '') +
+    fld('p_province', 'Province') + fld('p_zone', 'Zone') + (stu ? '' : fld('p_parish', 'Parish')) + fld('p_phone', 'Phone number', 'tel') +
+    noteH() + '<div style="margin-top:12px"><button class="btn" data-a="saveprofile"' + (busy ? ' disabled' : '') + '>Save changes</button></div></div>';
+  return h;
+};
+ACT.saveprofile = async () => {
+  const stu = me.role === 'student', ph = normPhone(F.p_phone); N = null;
+  if (![F.p_first, F.p_last, F.p_province, F.p_zone].every(x => String(x || '').trim()) || (!stu && !String(F.p_parish || '').trim())) return fail('All fields marked * are compulsory.');
+  if (!ph) return fail('Enter a valid phone number.');
+  if (stu && F.p_age === '4-5' && !String(F.p_guardian || '').trim()) return fail('Please enter the parent or guardian name for ages 4-5.');
+  const {error} = await sb.rpc('update_my_profile', {p_first: F.p_first.trim(), p_last: F.p_last.trim(), p_gender: F.p_gender, p_age: F.p_age, p_province: F.p_province.trim(), p_zone: F.p_zone.trim(), p_phone: ph, p_parish: F.p_parish || '', p_guardian: F.p_guardian || ''});
+  if (error) return fail(friendly(error));
+  await loadMe(); if (!me) return R();
+  N = {k: 'ok', s: 'Your profile has been saved.'}; R();
 };
 
 /* ---------- contact admin ---------- */

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 512" role="img" aria-label="HTCQA - The Holy Ghost Teenz Community Quiz App">
+<g>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#12a37a"/><stop offset="1" stop-color="#075c45"/></linearGradient>
+    <linearGradient id="fl" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff9800"/><stop offset="1" stop-color="#ffe066"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="214" fill="none" stroke="#ffffff" stroke-opacity=".22" stroke-width="6"/>
+  <!-- flame (Holy Ghost fire) -->
+  <path d="M256 62c10 44 62 72 62 132 0 40-26 70-62 70s-62-30-62-70c0-26 12-44 26-60 2 18 10 28 20 32-8-44 4-72 16-104z" fill="url(#fl)"/>
+  <path d="M256 150c6 24 30 38 30 66 0 20-13 34-30 34s-30-14-30-34c0-14 6-24 14-32 2 10 6 14 12 16-4-22 0-36 4-50z" fill="#fff6cc"/>
+  <!-- open book -->
+  <path d="M256 296c-34-24-90-30-146-18v128c56-12 112-6 146 18z" fill="#ffffff"/>
+  <path d="M256 296c34-24 90-30 146-18v128c-56-12-112-6-146 18z" fill="#e3f3ed"/>
+  <path d="M256 296v128" stroke="#075c45" stroke-width="6"/>
+  <!-- question mark on the left page, check on the right page -->
+  <path d="M150 328c0-16 12-26 28-26s28 10 28 24c0 18-22 20-22 38" fill="none" stroke="#0b7a5b" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="184" cy="384" r="8" fill="#0b7a5b"/>
+  <path d="M296 346l20 22 40-48" fill="none" stroke="#e08a00" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="560" y="262" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="150" fill="#0b7a5b">HTCQA</text>
+<text x="566" y="324" font-family="Arial,sans-serif" font-weight="700" font-size="40" fill="#e08a00" letter-spacing="2">HOLY GHOST TEENZ</text>
+<text x="566" y="376" font-family="Arial,sans-serif" font-size="34" fill="#4a5560" letter-spacing="1">COMMUNITY QUIZ APP</text>
+</svg>
