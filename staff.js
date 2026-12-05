@@ -393,7 +393,7 @@
     const r = await sb.from('profiles').select('id,first_name,last_name,phone,age_group,zone').eq('role', 'student').or('first_name.ilike.%' + t + '%,last_name.ilike.%' + t + '%,phone.ilike.%' + t + '%').order('last_name').limit(20);
     S.found = r.data || []; S.who = null; S.msg = null; R();
   };
-  async function loadAtt() { const r = await sb.from('attempts').select('test_id,status,score,total,started_at,submitted_at,tests(title,title_other,subject)').eq('student_id', S.who.id).order('started_at', {ascending: false}); S.att = r.data || []; }
+  async function loadAtt() { const r = await sb.from('attempts').select('test_id,status,score,total,started_at,submitted_at,tests(title,title_other,subject)').eq('student_id', S.who.id).order('started_at', {ascending: false}); const seen = {}; S.att = (r.data || []).filter(x => seen[x.test_id] ? false : (seen[x.test_id] = true)); }
   acts.rspick = async d => { S.who = (S.found || []).find(p => p.id === d.v); S.cf = null; S.msg = null; await loadAtt(); R(); };
   acts.rsask = d => { S.cf = d.v; R(); };
   acts.rsdo = async d => {

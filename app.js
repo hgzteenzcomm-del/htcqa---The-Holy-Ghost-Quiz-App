@@ -176,12 +176,18 @@ LOAD.tests = async () => {
 V.tests = () => {
   if (T) return T.done ? doneH() : takeH();
   const A = {}; (D.att || []).forEach(a => A[a.test_id] = a);
-  let h = '<div class="card"><h2>Hello, ' + esc(me.first_name) + '</h2><div class="mu">Tests for ages ' + esc(me.age_group) + '. Each test can be taken once, and the timer starts as soon as you press Start.</div>' + noteH() + '</div>';
+  let h = '<div class="card"><h2>Hello, ' + esc(me.first_name) + '</h2><div class="mu">Tests for ages ' + esc(me.age_group) + '. Each test can be taken once, except tests under <b>Others</b>, which you can take as many times as you like (your best score counts). The timer starts as soon as you press Start.</div>' + noteH() + '</div>';
   const G = {}; (D.tests || []).forEach(t => (G[tk(t)] = G[tk(t)] || []).push(t));
   if (!Object.keys(G).length) h += '<div class="card mu">No tests are available for your age group yet.</div>';
   for (const g in G) {
     h += '<div class="card"><h3>' + esc(g) + '</h3>' + G[g].map(t => {
       const a = A[t.id]; let b;
+      if (t.title === 'Others') {
+        const mine = (D.att || []).filter(x => x.test_id === t.id), open = mine.find(x => x.status === 'in_progress' && Date.parse(x.deadline) > Date.now()),
+          dn = mine.filter(x => x.status !== 'in_progress' && x.total), bp = dn.reduce((m, x) => Math.max(m, (x.score || 0) / x.total), -1), bx = dn.find(x => (x.score || 0) / x.total === bp);
+        return '<div class="item row sp"><div>' + esc(t.subject) + '<div class="mu">' + nq(t) + ' questions · ' + t.duration_minutes + ' min · can be repeated' + (bx ? ' · best ' + bx.score + '/' + bx.total + ' · ' + dn.length + ' attempt' + (dn.length > 1 ? 's' : '') : '') + '</div></div>' +
+          '<button class="btn" data-a="start" data-v="' + t.id + '">' + (open ? 'Resume' : dn.length ? 'Take again' : 'Start') + '</button></div>';
+      }
       if (!a) b = '<button class="btn" data-a="start" data-v="' + t.id + '">Start</button>';
       else if (a.status === 'in_progress' && Date.parse(a.deadline) > Date.now()) b = '<button class="btn" data-a="start" data-v="' + t.id + '">Resume</button>';
       else b = '<span class="pill">Completed' + (a.score != null ? ' · ' + a.score + '/' + a.total : '') + '</span>';
@@ -272,7 +278,7 @@ V.results = () => {
   G.forEach(g => {
     const p = g.tt ? Math.round(g.sc / g.tt * 1000) / 10 : 0, rk = (D.rank || {})[g.key];
     h += '<div class="card"><h3>' + esc(g.name) + '</h3><div class="tw"><table><tr><th>Subject</th><th>Score</th><th>Date taken</th></tr>' +
-      g.rows.map(r => '<tr><td>' + esc(r.subject) + '</td><td>' + r.score + ' / ' + r.total + '</td><td>' + dt(r.taken_at) + '</td></tr>').join('') +
+      g.rows.map(r => '<tr><td>' + esc(r.subject) + (r.attempts > 1 ? ' <span class="mu">(best of ' + r.attempts + ' attempts)</span>' : '') + '</td><td>' + r.score + ' / ' + r.total + '</td><td>' + dt(r.taken_at) + '</td></tr>').join('') +
       '<tr><td><b>Grand score</b></td><td><b>' + g.sc + ' / ' + g.tt + ' (' + p + '%)</b></td><td></td></tr></table></div>' +
       (rk ? '<p class="mu">Your position in age group ' + esc(me.age_group) + ': <b>' + ordn(rk.rank) + '</b> out of ' + rk.of + '</p>' : '') + '</div>';
   });
@@ -310,7 +316,7 @@ ACT.pdf = async () => {
   Object.values(grp(D.res || [])).forEach(g => {
     line(g.name, 14, 11, true); nl(6);
     line('Subject', 14, 9, true); line('Score (out of total questions)', 100, 9, true); line('Date taken', 160, 9, true); nl(5);
-    g.rows.forEach(r => { line(String(r.subject).slice(0, 50), 14, 10); line(r.score + ' / ' + r.total, 100, 10); line(dt(r.taken_at), 160, 10); nl(5.5); });
+    g.rows.forEach(r => { line(String(r.subject).slice(0, 40) + (r.attempts > 1 ? ' (best of ' + r.attempts + ')' : ''), 14, 10); line(r.score + ' / ' + r.total, 100, 10); line(dt(r.taken_at), 160, 10); nl(5.5); });
     const p = g.tt ? Math.round(g.sc / g.tt * 1000) / 10 : 0;
     line('Grand score: ' + g.sc + ' / ' + g.tt + ' (' + p + '%)', 14, 10, true); nl(5.5);
     const rk = (D.rank || {})[g.key]; if (rk) { line('Position in age group ' + me.age_group + ': ' + ordn(rk.rank) + ' of ' + rk.of, 14, 10); nl(5.5); }
