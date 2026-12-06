@@ -11,7 +11,7 @@
   const TN = t => t.title === 'Others' ? 'Others – ' + (t.title_other || '') : t.title;
   const ok = s => { S.msg = {k: 'ok', s: s}; }, bad = s => { S.msg = {k: 'err', s: s}; };
   const note = () => S.msg ? '<div class="' + (S.msg.k === 'ok' ? 'ok2' : 'err') + '">' + esc(S.msg.s) + '</div>' : '';
-  const SAFE = /^(Not enough|Choose at least|Allowed time|Students have already|Unpublish|There can only|Only the Super|No pending|Not allowed|No attempt|Person not found|Invalid number|The Super Admin account|Test not found|Question not found|Not enough questions would)/;
+  const SAFE = /^(Not enough|Choose at least|Allowed time|Students have already|Unpublish|There can only|Only the Super|No pending|Not allowed|No attempt|Person not found|Invalid number|The Super Admin account|Test not found|Question not found|Not enough questions would|cannot be moved to another title)/;
   const fe = e => {
     if (e && e.code === '23503') return 'This test already has student results, so it cannot be deleted.';
     const m = (e && e.message) || ''; return SAFE.test(m) ? m : 'Something went wrong. Please try again.';
@@ -127,9 +127,19 @@
         '<div class="mu">Answer: ' + esc(a) + '</div></div>' + (canDel ? '<button class="btn del" data-a="delq" data-v="' + q.id + '">Remove</button>' : '') + '</div>';
     }).join('') + (S.qs.length > 300 ? '<div class="mu">Showing the first 300 of ' + S.qs.length + ' questions.</div>' : '');
   }
+  function detH(t) {
+    if (F.e_for !== t.id) { F.e_for = t.id; F.e_title = t.title; F.e_other = t.title_other || ''; F.e_subject = t.subject; }
+    return '<div class="card"><h3>Test title and subject</h3>' +
+      '<label>Test title *</label><select data-k="e_title" data-rr="1">' + opt(TITLES, F.e_title, 'Select…') + '</select>' +
+      (F.e_title === 'Others' ? '<label>Name of the title *</label><input data-k="e_other" maxlength="80" value="' + esc(F.e_other) + '">' : '') +
+      '<label>Subject *</label><input data-k="e_subject" maxlength="80" value="' + esc(F.e_subject) + '">' +
+      '<div class="mu">' + (t.status === 'published' ? 'This test is live. Changes show to students straight away, and results move to the new title.' : 'You can change these at any time.') + '</div>' +
+      '<div style="margin-top:10px"><button class="btn" data-a="savedet">Save title and subject</button></div></div>';
+  }
   function editorH() {
     const t = S.t, live = t.status === 'published', c = cntBy();
     let h = '<div class="card"><div class="row sp"><div><h2>' + esc(t.subject) + '</h2><div class="mu">' + esc(TN(t)) + ' · Ages ' + esc(t.age_group) + ' · ' + (live ? 'Published' : 'Draft') + ' · ' + S.qs.length + ' questions in the pool</div></div><button class="btn sec" data-a="closeEd">Back</button></div>' + note() + '</div>';
+    h += detH(t);
     if (live) {
       return h + '<div class="card"><div class="mu">This test is live (' + t.duration_minutes + ' min; ' + (t.mix.mcq || 0) + ' multiple choice, ' + (t.mix.tf || 0) + ' true/false, ' + (t.mix.fill || 0) + ' fill-in per student). To change its questions, unpublish it first. This is only possible before any student has taken it.</div><div style="margin-top:10px"><button class="btn sec" data-a="unpub">Unpublish</button></div></div><div class="card"><h3>Questions</h3>' + qList(false) + '</div>';
     }
@@ -168,6 +178,13 @@
     S.edit = r.data.id; F.n_subject = ''; S.msg = null; S.parsed = null; resetP(); go('build');
   };
   acts.open = d => { S.edit = d.v; S.msg = null; S.parsed = null; resetP(); go('build'); };
+  acts.savedet = async () => {
+    const t = F.e_title, sj = (F.e_subject || '').trim();
+    if (!t || !sj || (t === 'Others' && !(F.e_other || '').trim())) { bad('Choose a title and enter a subject.'); return R(); }
+    const r = await sb.from('tests').update({title: t, title_other: t === 'Others' ? F.e_other.trim() : null, subject: sj}).eq('id', S.edit).select('id');
+    if (r.error) bad(fe(r.error)); else if (!r.data || !r.data.length) bad('Not allowed.'); else { ok('Title and subject saved.'); F.e_for = null; }
+    go('build');
+  };
   acts.closeEd = () => { S.edit = null; S.t = null; S.msg = null; S.parsed = null; go('build'); };
   acts.askdel = d => { S.cf = d.v; R(); };
   acts.deltest = async d => { const r = await sb.from('tests').delete().eq('id', d.v); S.cf = null; if (r.error) bad(fe(r.error)); else ok('Test deleted.'); go(view); };

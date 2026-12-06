@@ -34,9 +34,9 @@ const ACT = {}, V = {}, LOAD = {};
 /* ---------- forms ---------- */
 const FS = [['first_name', 'First name'], ['last_name', 'Last name'], ['gender', 'Gender', 's', opts(['Male', 'Female'])],
   ['age_group', 'Age group', 's', opts(AG)], ['province', 'Province'], ['zone', 'Zone'], ['phone', 'Phone number', 'tel'],
-  ['email', 'Email address', 'email'], ['email2', 'Confirm email address', 'email'], ['password', 'Password (at least 8 characters, with letters and numbers)', 'password'], ['password2', 'Confirm password', 'password']];
+  ['email', 'Email address', 'email'], ['password', 'Password (at least 8 characters, with letters and numbers)', 'password'], ['password2', 'Confirm password', 'password']];
 const FT = [['apply_as', 'Applying as', 's', [['tutor', 'Tutor'], ['coadmin', 'Co-admin']]], ['first_name', 'First name'], ['last_name', 'Second name'],
-  ['gender', 'Gender', 's', opts(['Male', 'Female'])], ['phone', 'Phone number', 'tel'], ['email', 'Email address', 'email'], ['email2', 'Confirm email address', 'email'],
+  ['gender', 'Gender', 's', opts(['Male', 'Female'])], ['phone', 'Phone number', 'tel'], ['email', 'Email address', 'email'],
   ['age_group', 'Age group you teach', 's', opts(AG)], ['province', 'Province'], ['zone', 'Zone'], ['parish', 'Parish'],
   ['password', 'Password (at least 8 characters, with letters and numbers)', 'password'], ['password2', 'Confirm password', 'password']];
 const PRIV = '<details class="priv"><summary>Privacy note</summary><p>HTCQA collects your name, gender, age group, province, zone, phone number and email only to run church quizzes, show you your results and contact you about them. Only church administrators can see your details. We do not sell or share them. To correct or delete your details, use Contact admin after you log in.</p></details>';
@@ -101,7 +101,6 @@ ACT.signup = async () => {
   const ph = normPhone(F.phone), em = F.email.trim().toLowerCase();
   if (!ph) return fail('Enter a valid phone number.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return fail('Enter a valid email address.');
-  if (em !== F.email2.trim().toLowerCase()) return fail('The two email addresses do not match. Please check for typing mistakes.');
   if (F.password.length < 8 || !/[A-Za-z]/.test(F.password) || !/[0-9]/.test(F.password)) return fail('Your password must be at least 8 characters and contain both letters and numbers.');
   if (F.password !== F.password2) return fail('The two passwords do not match.');
   if (stu && !F.consent) return fail('Please tick the consent box to continue.');
