@@ -159,9 +159,9 @@
       '<div class="mu">A student who has already started the test can still finish it when you lock it. Times are in your device\'s time zone.</div></div>';
   }
   function copyH(t) {
-    const o = TITLES.filter(x => x !== 'Others' && x !== t.title);
-    return '<div class="card"><h3>Copy this test</h3><div class="mu">Makes a separate draft copy with all its questions under another title. This test stays exactly as it is' + (t.title === 'Others' ? ', so it also remains in Others' : '') + '.</div>' +
-      '<div class="row" style="margin-top:8px">' + o.map(x => (S.cf === 'copy:' + x ? '<button class="btn" data-a="copydo" data-v="' + esc(x) + '">Yes, copy to ' + esc(x) + '</button><button class="btn sec" data-a="sdelno">Cancel</button>' : '<button class="btn sec" data-a="sdelask" data-v="copy:' + esc(x) + '">Copy to ' + esc(x) + '</button>')).join('') + '</div></div>';
+    const o = [t.title].concat(TITLES.filter(x => x !== 'Others' && x !== t.title));
+    return '<div class="card"><h3>Duplicate or copy this test</h3><div class="mu">Makes a separate draft copy with all its questions, under the same title (a duplicate) or another title. This test stays exactly as it is' + (t.title === 'Others' ? ', so it also remains in Others' : '') + '.</div>' +
+      '<div class="row" style="margin-top:8px">' + o.map(x => (S.cf === 'copy:' + x ? '<button class="btn" data-a="copydo" data-v="' + esc(x) + '">Yes, ' + (x === t.title ? 'duplicate' : 'copy to ' + esc(x)) + '</button><button class="btn sec" data-a="sdelno">Cancel</button>' : '<button class="btn sec" data-a="sdelask" data-v="copy:' + esc(x) + '">' + (x === t.title ? 'Duplicate under ' + esc(x) : 'Copy to ' + esc(x)) + '</button>')).join('') + '</div></div>';
   }
   function detH(t) {
     if (F.e_for !== t.id) { F.e_for = t.id; F.e_title = t.title; F.e_other = t.title_other || ''; F.e_subject = t.subject; }
@@ -243,7 +243,7 @@
     S.cf = null;
     const r = await sb.rpc('copy_test', {p_test: S.edit, p_title: d.v});
     if (r.error) { bad(fe(r.error)); return go('build'); }
-    S.edit = r.data; S.t = null; S.parsed = null; F.e_for = null; resetP(); ok('Copied. You are now editing the new draft copy under ' + d.v + '; the original is unchanged.'); go('build');
+    S.edit = r.data; S.t = null; S.parsed = null; F.e_for = null; resetP(); ok('Done. You are now editing the new draft copy under ' + d.v + '; the original is unchanged. You can rename its subject below.'); go('build');
   };
   acts.closeEd = () => { S.edit = null; S.t = null; S.msg = null; S.parsed = null; go('build'); };
   acts.askdel = d => { S.cf = d.v; R(); };
