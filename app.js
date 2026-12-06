@@ -25,7 +25,7 @@ const dt = x => new Date(x).toLocaleDateString('en-GB', {day: '2-digit', month: 
 const ordn = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({1: 'st', 2: 'nd', 3: 'rd'}[n % 10] || 'th'));
 const wordsN = s => (String(s).match(/\S+/g) || []).length;
 const opts = a => a.map(x => [x, x]);
-const friendly = e => { const m = (e && e.message) || ''; return /already taken this test|not available|no questions|Students only|Too many messages|already registered to another|This test is locked|This test is not open yet|Please fill in every|A parent or guardian|Invalid phone/i.test(m) ? m : 'Something went wrong. Please try again.'; };
+const friendly = e => { const m = (e && e.message) || ''; return /already taken this test|not available|no questions|Students only|Too many messages|already registered to another|That photo could not|This test is locked|This test is not open yet|Please fill in every|A parent or guardian|Invalid phone/i.test(m) ? m : 'Something went wrong. Please try again.'; };
 
 let showPw = false;
 let me = null, view = '', F = {mode: 'login'}, N = null, busy = false, T = null, D = {}, timer = null;
@@ -166,6 +166,7 @@ function R() {
 /* ---------- student: tests ---------- */
 const tk = t => t.title === 'Others' ? 'Others – ' + (t.title_other || '') : t.title;
 const nq = t => Object.values(t.mix || {}).reduce((s, x) => s + (+x || 0), 0);
+const mixTxt = t => { const m = t.mix || {}, p = [[m.mcq, 'multiple choice'], [m.tf, 'true/false'], [m.fill, 'fill-in']].filter(x => +x[0] > 0).map(x => x[0] + ' ' + x[1]); return p.length ? ' (' + p.join(', ') + ')' : ''; };
 LOAD.tests = async () => {
   const [a, b] = await Promise.all([
     sb.from('tests').select('id,title,title_other,subject,duration_minutes,mix,locked,opens_at').order('title').order('subject'),
@@ -185,13 +186,13 @@ V.tests = () => {
       if (t.title === 'Others') {
         const mine = (D.att || []).filter(x => x.test_id === t.id), open = mine.find(x => x.status === 'in_progress' && Date.parse(x.deadline) > Date.now()),
           dn = mine.filter(x => x.status !== 'in_progress' && x.total), bp = dn.reduce((m, x) => Math.max(m, (x.score || 0) / x.total), -1), bx = dn.find(x => (x.score || 0) / x.total === bp);
-        return '<div class="item row sp"><div>' + esc(t.subject) + '<div class="mu">' + nq(t) + ' questions · ' + t.duration_minutes + ' min · can be repeated' + (bx ? ' · best ' + bx.score + '/' + bx.total + ' · ' + dn.length + ' attempt' + (dn.length > 1 ? 's' : '') : '') + '</div></div>' +
+        return '<div class="item row sp"><div>' + esc(t.subject) + '<div class="mu">' + nq(t) + ' questions' + mixTxt(t) + ' · ' + t.duration_minutes + ' min · can be repeated' + (bx ? ' · best ' + bx.score + '/' + bx.total + ' · ' + dn.length + ' attempt' + (dn.length > 1 ? 's' : '') : '') + '</div></div>' +
           (open ? '<button class="btn" data-a="start" data-v="' + t.id + '">Resume</button>' : lockInfo(t) ? '<span class="pill">' + lockInfo(t) + '</span>' : '<button class="btn" data-a="start" data-v="' + t.id + '">' + (dn.length ? 'Take again' : 'Start') + '</button>') + '</div>';
       }
       if (!a) b = lockInfo(t) ? '<span class="pill">' + lockInfo(t) + '</span>' : '<button class="btn" data-a="start" data-v="' + t.id + '">Start</button>';
       else if (a.status === 'in_progress' && Date.parse(a.deadline) > Date.now()) b = '<button class="btn" data-a="start" data-v="' + t.id + '">Resume</button>';
       else b = '<span class="pill">Completed' + (a.score != null ? ' · ' + a.score + '/' + a.total : '') + '</span>';
-      return '<div class="item row sp"><div>' + esc(t.subject) + '<div class="mu">' + nq(t) + ' questions · ' + t.duration_minutes + ' min</div></div>' + b + '</div>';
+      return '<div class="item row sp"><div>' + esc(t.subject) + '<div class="mu">' + nq(t) + ' questions' + mixTxt(t) + ' · ' + t.duration_minutes + ' min</div></div>' + b + '</div>';
     }).join('') + '</div>';
   }
   return h;
@@ -306,6 +307,8 @@ ACT.pdf = async () => {
   const logo = await logoData();
   const d = new window.jspdf.jsPDF({unit: 'mm', format: 'a4'}); let y = 18;
   if (logo) { try { d.addImage(logo, 'PNG', 92, 10, 26, 26); y = 44; } catch (e) {} }
+  let ph = D.photo; if (ph === undefined) { try { ph = (await sb.rpc('my_photo')).data || null; } catch (e) { ph = null; } }
+  if (ph) { try { d.addImage(ph, 'JPEG', 165, 10, 30, 40); d.setDrawColor(150); d.rect(165, 10, 30, 40); y = Math.max(y, 58); } catch (e) {} }
   const line = (t, x, size, bold, al) => { d.setFont('helvetica', bold ? 'bold' : 'normal'); d.setFontSize(size || 10); d.text(String(t), x, y, al ? {align: al} : undefined); };
   const nl = n => { y += n; if (y > 275) { d.addPage(); y = 18; } };
   line('THE HOLY GHOST TEENZ COMMUNITY QUIZ APP (HTCQA)', 105, 13, true, 'center'); nl(7);
@@ -328,12 +331,14 @@ ACT.pdf = async () => {
 /* ---------- my profile ---------- */
 LOAD.profile = async () => {
   await loadMe(); if (!me) return;
+  try { const r = await sb.rpc('my_photo'); D.photo = r.data || null; } catch (e) { D.photo = null; }
   Object.assign(F, {p_first: me.first_name, p_last: me.last_name, p_gender: me.gender, p_age: me.age_group, p_province: me.province, p_zone: me.zone, p_phone: me.phone, p_parish: me.parish || '', p_guardian: me.guardian_name || ''});
 };
 V.profile = () => {
   const stu = me.role === 'student', fld = (k, l, t) => '<label>' + l + ' *</label><input data-k="' + k + '" ' + (t ? 'type="' + t + '" ' : '') + 'maxlength="120" value="' + esc(F[k]) + '">';
   const sel = (k, l, o, rr) => '<label>' + l + ' *</label><select data-k="' + k + '"' + (rr ? ' data-rr="1"' : '') + '>' + o.map(x => '<option' + (x === F[k] ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>';
   let h = '<div class="card"><h2>My profile</h2><div class="mu">' + esc(RN[me.role]) + ' · ' + esc(me.email) + ' (your email is your login and cannot be changed here; use Contact admin if it must change).</div>' +
+    '<div class="row" style="align-items:center;gap:14px;margin:12px 0"><div class="ph">' + (D.photo ? '<img src="' + D.photo + '" alt="Your photo">' : '<div class="phn">No photo</div>') + '</div><div style="flex:1;min-width:200px"><b>Passport photo</b><input type="file" data-pf="1" accept="image/jpeg,image/png,image/webp"><div class="mu">Optional. JPG or PNG, up to 5 MB (it is shrunk automatically). Use a clear, passport-style photo with the face centred. Only you and church administrators can see it, and it is printed on your result slip.</div>' + (D.photo ? '<button class="btn sec" data-a="rmphoto" style="margin-top:6px">Remove photo</button>' : '') + '</div></div>' +
     fld('p_first', 'First name') + fld('p_last', 'Last name') + sel('p_gender', 'Gender', ['Male', 'Female']) +
     sel('p_age', stu ? 'Age group' : 'Age group you teach', AG, true) +
     (stu ? '<div class="mu">Your age group decides which tests you can see. If you change it, you will see the tests of your new age group, and tests you already took stay in your results.</div>' : '') +
@@ -341,6 +346,41 @@ V.profile = () => {
     fld('p_province', 'Province') + fld('p_zone', 'Zone') + (stu ? '' : fld('p_parish', 'Parish')) + fld('p_phone', 'Phone number', 'tel') +
     noteH() + '<div style="margin-top:12px"><button class="btn" data-a="saveprofile"' + (busy ? ' disabled' : '') + '>Save changes</button></div></div>';
   return h;
+};
+const MAXPHOTO = 5 * 1024 * 1024;
+function makePhoto(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      try {
+        const W = 300, H = 400, c = document.createElement('canvas'); c.width = W; c.height = H;
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+        const sc = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * sc, h = im.naturalHeight * sc;
+        x.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
+        let q = 0.85, out = c.toDataURL('image/jpeg', q);
+        while (out.length > 140000 && q > 0.4) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+        URL.revokeObjectURL(url); res(out);
+      } catch (e) { URL.revokeObjectURL(url); rej(e); }
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad image')); };
+    im.src = url;
+  });
+}
+document.addEventListener('change', async e => {
+  const t = e.target; if (!t.dataset || !t.dataset.pf || !me) return;
+  const f = t.files && t.files[0]; if (!f) return; N = null;
+  if (!/^image\/(jpeg|png|webp)$/.test(f.type)) return fail('Please choose a JPG or PNG picture.');
+  if (f.size > MAXPHOTO) return fail('That picture is larger than 5 MB. Please choose a smaller one.');
+  busy = true; R();
+  try {
+    const data = await makePhoto(f), r = await sb.rpc('set_my_photo', {p_photo: data});
+    busy = false; if (r.error) return fail(friendly(r.error));
+    D.photo = data; N = {k: 'ok', s: 'Your photo has been saved.'}; R();
+  } catch (err) { busy = false; fail('That picture could not be read. Please try a JPG or PNG file.'); }
+});
+ACT.rmphoto = async () => {
+  const r = await sb.rpc('remove_my_photo'); if (r.error) return fail('Could not remove the photo.');
+  D.photo = null; N = {k: 'ok', s: 'Your photo has been removed.'}; R();
 };
 ACT.saveprofile = async () => {
   const stu = me.role === 'student', ph = normPhone(F.p_phone); N = null;
