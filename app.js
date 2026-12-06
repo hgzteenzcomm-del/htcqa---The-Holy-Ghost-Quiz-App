@@ -25,7 +25,7 @@ const dt = x => new Date(x).toLocaleDateString('en-GB', {day: '2-digit', month: 
 const ordn = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({1: 'st', 2: 'nd', 3: 'rd'}[n % 10] || 'th'));
 const wordsN = s => (String(s).match(/\S+/g) || []).length;
 const opts = a => a.map(x => [x, x]);
-const friendly = e => { const m = (e && e.message) || ''; return /already taken this test|not available|no questions|Students only|Too many messages|already registered to another|Please fill in every|A parent or guardian|Invalid phone/i.test(m) ? m : 'Something went wrong. Please try again.'; };
+const friendly = e => { const m = (e && e.message) || ''; return /already taken this test|not available|no questions|Students only|Too many messages|already registered to another|This test is locked|This test is not open yet|Please fill in every|A parent or guardian|Invalid phone/i.test(m) ? m : 'Something went wrong. Please try again.'; };
 
 let showPw = false;
 let me = null, view = '', F = {mode: 'login'}, N = null, busy = false, T = null, D = {}, timer = null;
@@ -168,10 +168,11 @@ const tk = t => t.title === 'Others' ? 'Others – ' + (t.title_other || '') : t
 const nq = t => Object.values(t.mix || {}).reduce((s, x) => s + (+x || 0), 0);
 LOAD.tests = async () => {
   const [a, b] = await Promise.all([
-    sb.from('tests').select('id,title,title_other,subject,duration_minutes,mix').order('title').order('subject'),
+    sb.from('tests').select('id,title,title_other,subject,duration_minutes,mix,locked,opens_at').order('title').order('subject'),
     sb.from('attempts').select('id,test_id,status,score,total,deadline')]);
   D.tests = a.data || []; D.att = b.data || [];
 };
+const lockInfo = t => t.locked ? '🔒 Locked' : t.opens_at && Date.parse(t.opens_at) > Date.now() ? 'Opens ' + new Date(t.opens_at).toLocaleString('en-GB', {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'}) : '';
 V.tests = () => {
   if (T) return T.done ? doneH() : takeH();
   const A = {}; (D.att || []).forEach(a => A[a.test_id] = a);
@@ -185,9 +186,9 @@ V.tests = () => {
         const mine = (D.att || []).filter(x => x.test_id === t.id), open = mine.find(x => x.status === 'in_progress' && Date.parse(x.deadline) > Date.now()),
           dn = mine.filter(x => x.status !== 'in_progress' && x.total), bp = dn.reduce((m, x) => Math.max(m, (x.score || 0) / x.total), -1), bx = dn.find(x => (x.score || 0) / x.total === bp);
         return '<div class="item row sp"><div>' + esc(t.subject) + '<div class="mu">' + nq(t) + ' questions · ' + t.duration_minutes + ' min · can be repeated' + (bx ? ' · best ' + bx.score + '/' + bx.total + ' · ' + dn.length + ' attempt' + (dn.length > 1 ? 's' : '') : '') + '</div></div>' +
-          '<button class="btn" data-a="start" data-v="' + t.id + '">' + (open ? 'Resume' : dn.length ? 'Take again' : 'Start') + '</button></div>';
+          (open ? '<button class="btn" data-a="start" data-v="' + t.id + '">Resume</button>' : lockInfo(t) ? '<span class="pill">' + lockInfo(t) + '</span>' : '<button class="btn" data-a="start" data-v="' + t.id + '">' + (dn.length ? 'Take again' : 'Start') + '</button>') + '</div>';
       }
-      if (!a) b = '<button class="btn" data-a="start" data-v="' + t.id + '">Start</button>';
+      if (!a) b = lockInfo(t) ? '<span class="pill">' + lockInfo(t) + '</span>' : '<button class="btn" data-a="start" data-v="' + t.id + '">Start</button>';
       else if (a.status === 'in_progress' && Date.parse(a.deadline) > Date.now()) b = '<button class="btn" data-a="start" data-v="' + t.id + '">Resume</button>';
       else b = '<span class="pill">Completed' + (a.score != null ? ' · ' + a.score + '/' + a.total : '') + '</span>';
       return '<div class="item row sp"><div>' + esc(t.subject) + '<div class="mu">' + nq(t) + ' questions · ' + t.duration_minutes + ' min</div></div>' + b + '</div>';

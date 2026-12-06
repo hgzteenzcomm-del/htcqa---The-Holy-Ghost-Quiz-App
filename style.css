@@ -34,3 +34,4 @@ details.priv{margin:12px 0;font-size:14px;color:var(--mu)}
 
 .pwrow{position:relative}.pwrow input{padding-right:64px}.pwb{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--ac);font-weight:600;cursor:pointer;padding:6px}
 .brand{gap:12px;align-items:center}.brand img{border-radius:12px;flex:none}.authlogo{display:block;margin:4px auto 10px;width:96px;height:96px}
+.credit{margin:8px 0 20px;font-weight:600}.credit a{color:inherit}

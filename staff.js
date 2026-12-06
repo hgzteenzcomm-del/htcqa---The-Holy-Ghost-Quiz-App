@@ -98,7 +98,7 @@
       if (S.t) S.qs = await pg((a, b) => sb.from('questions').select('id,qtype,body,options,answer').eq('test_id', S.edit).order('created_at').order('id').range(a, b));
       else S.edit = null;
     }
-    if (!S.edit) { const r = await sb.from('tests').select('id,title,title_other,subject,age_group,status').eq('created_by', me.id).order('created_at', {ascending: false}); S.mine = r.data || []; }
+    if (!S.edit) { const r = await sb.from('tests').select('id,title,title_other,subject,age_group,status,locked,opens_at').eq('created_by', me.id).order('created_at', {ascending: false}); S.mine = r.data || []; }
   };
   const opt = (arr, v, ph) => '<option value="">' + ph + '</option>' + arr.map(x => '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>').join('');
   function listH() {
@@ -111,7 +111,7 @@
     h += '<div class="card"><h3>My tests</h3>';
     if (!S.mine.length) h += '<div class="mu">You have not created any test yet.</div>';
     S.mine.forEach(t => {
-      h += '<div class="item row sp"><div>' + esc(t.subject) + ' <span class="pill">' + (t.status === 'published' ? 'Published' : 'Draft') + '</span><div class="mu">' + esc(TN(t)) + ' · Ages ' + esc(t.age_group) + '</div></div>' +
+      h += '<div class="item row sp"><div>' + esc(t.subject) + ' <span class="pill">' + stP(t) + '</span><div class="mu">' + esc(TN(t)) + ' · Ages ' + esc(t.age_group) + '</div></div>' +
         '<div class="row"><button class="btn sec" data-a="open" data-v="' + t.id + '">Open</button>' +
         (S.cf === t.id ? '<button class="btn del" data-a="deltest" data-v="' + t.id + '">Confirm delete</button>' : '<button class="btn del" data-a="askdel" data-v="' + t.id + '">Delete</button>') + '</div></div>';
     });
@@ -146,6 +146,18 @@
     Object.keys(TYPES).forEach(t => { v[t] = g(t); });
     document.getElementById('pubsum').innerHTML = sumH(v, g('min'), cntBy());
   });
+  const fdt = x => new Date(x).toLocaleString('en-GB', {day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'});
+  const stP = t => t.status !== 'published' ? 'Draft' : t.locked ? 'Published · 🔒 Locked' : t.opens_at && Date.parse(t.opens_at) > Date.now() ? 'Published · opens ' + fdt(t.opens_at) : 'Published';
+  const toIso = v => { const d = new Date(v); return isNaN(d) ? null : d.toISOString(); };
+  function availH(t) {
+    const sch = t.opens_at && Date.parse(t.opens_at) > Date.now();
+    return '<div class="card"><h3>Availability to students</h3><div class="mu">Students can always <b>see</b> this test. They can only <b>start</b> it when it is available.</div>' +
+      '<div style="margin:8px 0"><span class="pill">' + (t.locked ? '🔒 Locked: nobody can start it' : sch ? 'Opens ' + fdt(t.opens_at) : '✅ Available now') + '</span></div>' +
+      '<div class="row">' + (t.locked || sch ? '<button class="btn" data-a="topen">Open now</button>' : '') + (t.locked ? '' : '<button class="btn sec" data-a="tlock">Lock it</button>') + '</div>' +
+      '<label>' + (sch ? 'Change the opening date and time' : 'Schedule it to open at a date and time') + '</label><input type="datetime-local" data-k="o_at" value="' + esc(F.o_at || '') + '">' +
+      '<div style="margin-top:8px"><button class="btn sec" data-a="tsched">Save opening time</button></div>' +
+      '<div class="mu">A student who has already started the test can still finish it when you lock it. Times are in your device\'s time zone.</div></div>';
+  }
   function copyH(t) {
     const o = TITLES.filter(x => x !== 'Others' && x !== t.title);
     return '<div class="card"><h3>Copy this test</h3><div class="mu">Makes a separate draft copy with all its questions under another title. This test stays exactly as it is' + (t.title === 'Others' ? ', so it also remains in Others' : '') + '.</div>' +
@@ -165,7 +177,7 @@
     let h = '<div class="card"><div class="row sp"><div><h2>' + esc(t.subject) + '</h2><div class="mu">' + esc(TN(t)) + ' · Ages ' + esc(t.age_group) + ' · ' + (live ? 'Published' : 'Draft') + ' · ' + S.qs.length + ' questions in the pool</div></div><button class="btn sec" data-a="closeEd">Back</button></div>' + note() + '</div>';
     h += detH(t);
     if (live) {
-      return h + '<div class="card"><div class="mu">This test is live (' + t.duration_minutes + ' min; ' + (t.mix.mcq || 0) + ' multiple choice, ' + (t.mix.tf || 0) + ' true/false, ' + (t.mix.fill || 0) + ' fill-in per student). To change its questions, unpublish it first. This is only possible before any student has taken it.</div><div style="margin-top:10px"><button class="btn sec" data-a="unpub">Unpublish</button></div></div><div class="card"><h3>Questions</h3>' + qList(false) + '</div>';
+      return h + availH(t) + '<div class="card"><div class="mu">This test is live (' + t.duration_minutes + ' min; ' + (t.mix.mcq || 0) + ' multiple choice, ' + (t.mix.tf || 0) + ' true/false, ' + (t.mix.fill || 0) + ' fill-in per student). To change its questions, unpublish it first. This is only possible before any student has taken it.</div><div style="margin-top:10px"><button class="btn sec" data-a="unpub">Unpublish</button></div></div><div class="card"><h3>Questions</h3>' + qList(false) + '</div>';
     }
     const ty = F.q_type || 'mcq';
     h += '<div class="card"><h3>Add a question yourself</h3><label>Type</label><select data-k="q_type" data-rr="1">' + Object.keys(TYPES).map(k => '<option value="' + k + '"' + (k === ty ? ' selected' : '') + '>' + TYPES[k] + '</option>').join('') + '</select>' +
@@ -190,6 +202,8 @@
     Object.keys(TYPES).forEach(k => { h += '<label>' + TYPES[k] + ' — you have ' + c[k] + ' (how many to give)</label><input type="number" min="0" max="' + c[k] + '" data-k="p_' + k + '" value="' + esc(d(k)) + '"' + (c[k] ? '' : ' disabled') + '>'; });
     const dv = {}; Object.keys(TYPES).forEach(k => { dv[k] = d(k); });
     h += '<label>Allowed time (minutes)</label><input type="number" min="1" max="300" data-k="p_min" value="' + esc(F.p_min !== undefined ? F.p_min : t.duration_minutes) + '">' +
+      '<label>When can students start it?</label><select data-k="p_when" data-rr="1"><option value="now"' + (F.p_when !== 'sched' && F.p_when !== 'locked' ? ' selected' : '') + '>Available immediately</option><option value="sched"' + (F.p_when === 'sched' ? ' selected' : '') + '>At a date and time I choose</option><option value="locked"' + (F.p_when === 'locked' ? ' selected' : '') + '>Keep it locked until I open it</option></select>' +
+      (F.p_when === 'sched' ? '<label>Opens on (date and time) *</label><input type="datetime-local" data-k="p_at" value="' + esc(F.p_at || '') + '">' : '') +
       '<div class="ok2" id="pubsum" style="margin-top:12px">' + sumH(dv, F.p_min !== undefined ? F.p_min : t.duration_minutes, c) + '</div>' +
       '<div style="margin-top:10px"><button class="btn" data-a="publish">Publish</button></div></div>';
     return h + '<div class="card"><h3>Questions in this test (' + S.qs.length + ')</h3>' + qList(true) + '</div>';
@@ -211,6 +225,19 @@
     const r = await sb.from('tests').update({title: t, title_other: t === 'Others' ? F.e_other.trim() : null, subject: sj}).eq('id', S.edit).select('id');
     if (r.error) bad(fe(r.error)); else if (!r.data || !r.data.length) bad('Not allowed.'); else { ok('Title and subject saved.'); F.e_for = null; }
     go('build');
+  };
+  async function setAvail(patch, msg) {
+    const r = await sb.from('tests').update(patch).eq('id', S.edit).select('id');
+    if (r.error) bad(fe(r.error)); else if (!r.data || !r.data.length) bad('Not allowed.'); else ok(msg);
+    go('build');
+  }
+  acts.tlock = () => setAvail({locked: true}, 'Test locked. Students can still see it but cannot start it.');
+  acts.topen = () => setAvail({locked: false, opens_at: null}, 'Test opened. Students can start it now.');
+  acts.tsched = () => {
+    const v = toIso(F.o_at);
+    if (!v) { bad('Choose the date and time first.'); return R(); }
+    if (Date.parse(v) <= Date.now()) { bad('The opening time must be in the future. Use "Open now" to open it straight away.'); return R(); }
+    return setAvail({locked: false, opens_at: v}, 'The test will open on ' + fdt(v) + '.');
   };
   acts.copydo = async d => {
     S.cf = null;
@@ -256,8 +283,15 @@
       mix[k] = v;
     }
     const mins = F.p_min !== undefined ? num(F.p_min) : S.t.duration_minutes;
-    const r = await sb.rpc('publish_test', {p_test: S.edit, p_mix: mix, p_minutes: mins});
-    if (r.error) bad(fe(r.error)); else ok('Test published. Students in age group ' + S.t.age_group + ' can now see it.');
+    let opens = null; const locked = F.p_when === 'locked';
+    if (F.p_when === 'sched') {
+      opens = toIso(F.p_at);
+      if (!opens) { bad('Choose the date and time the test should open.'); return R(); }
+      if (Date.parse(opens) <= Date.now()) { bad('The opening time must be in the future.'); return R(); }
+    }
+    const r = await sb.rpc('publish_test', {p_test: S.edit, p_mix: mix, p_minutes: mins, p_opens_at: opens, p_locked: locked});
+    if (r.error) bad(fe(r.error)); else ok(locked ? 'Test published but LOCKED. Students can see it but cannot start it until you open it.' : opens ? 'Test published. Students can see it now and can start it from ' + fdt(opens) + '.' : 'Test published. Students in age group ' + S.t.age_group + ' can now see it and start it.');
+    F.p_when = undefined; F.p_at = undefined;
     go('build');
   };
   acts.unpub = async () => {
@@ -268,7 +302,7 @@
 
   /* ================= catalogue ================= */
   load.cat = async () => {
-    S.all = await pg((a, b) => sb.from('tests').select('id,created_by,title,title_other,subject,age_group,status,duration_minutes,mix').order('title').order('age_group').order('subject').order('id').range(a, b));
+    S.all = await pg((a, b) => sb.from('tests').select('id,created_by,title,title_other,subject,age_group,status,locked,opens_at,duration_minutes,mix').order('title').order('age_group').order('subject').order('id').range(a, b));
     S.names = {};
     if (isAd()) (await pg((a, b) => sb.from('profiles').select('id,first_name,last_name').in('role', ['tutor', 'coadmin', 'super']).order('id').range(a, b))).forEach(p => { S.names[p.id] = p.first_name + ' ' + p.last_name; });
   };
@@ -279,7 +313,7 @@
     Object.keys(G).forEach(g => {
       h += '<div class="card"><h3>' + esc(g) + '</h3>' + G[g].map(t => {
         const mine = t.created_by === me.id, by = mine ? 'you' : (isAd() ? (S.names[t.created_by] || 'unknown') : 'another tutor');
-        let r = '<div class="item"><div class="row sp"><div>' + esc(t.subject) + ' <span class="pill">' + (t.status === 'published' ? 'Published' : 'Draft') + '</span><div class="mu">Ages ' + esc(t.age_group) + ' · by ' + esc(by) + '</div></div><div class="row"><button class="btn sec" data-a="viewq" data-v="' + t.id + '">' + (S.open === t.id ? 'Hide' : 'View') + ' questions</button>' + ((mine || isAd()) ? '<button class="btn sec" data-a="open" data-v="' + t.id + '">Edit</button>' : '') + (isSuper() ? (S.cf === 'T:' + t.id ? '<button class="btn del" data-a="sdeltest" data-v="' + t.id + '">Yes, delete for ever</button><button class="btn sec" data-a="sdelno">Cancel</button>' : '<button class="btn del" data-a="sdelask" data-v="T:' + t.id + '">Delete for ever</button>') : '') + '</div></div>' + (S.cf === 'T:' + t.id ? '<div class="err">This permanently deletes this test, ALL its questions and EVERY student result for it. It cannot be undone.</div>' : '');
+        let r = '<div class="item"><div class="row sp"><div>' + esc(t.subject) + ' <span class="pill">' + stP(t) + '</span><div class="mu">Ages ' + esc(t.age_group) + ' · by ' + esc(by) + '</div></div><div class="row"><button class="btn sec" data-a="viewq" data-v="' + t.id + '">' + (S.open === t.id ? 'Hide' : 'View') + ' questions</button>' + ((mine || isAd()) ? '<button class="btn sec" data-a="open" data-v="' + t.id + '">Edit</button>' : '') + (isSuper() ? (S.cf === 'T:' + t.id ? '<button class="btn del" data-a="sdeltest" data-v="' + t.id + '">Yes, delete for ever</button><button class="btn sec" data-a="sdelno">Cancel</button>' : '<button class="btn del" data-a="sdelask" data-v="T:' + t.id + '">Delete for ever</button>') : '') + '</div></div>' + (S.cf === 'T:' + t.id ? '<div class="err">This permanently deletes this test, ALL its questions and EVERY student result for it. It cannot be undone.</div>' : '');
         if (S.open === t.id) { const q = S.openQs[t.id] || []; r += '<ol>' + q.slice(0, 300).map(x => '<li>' + esc(x.body) + ' <span class="mu">(' + TYPES[x.qtype] + ')</span>' + (isSuper() ? (S.cf === 'Q:' + x.id ? ' <button class="btn del" data-a="sdelq" data-v="' + x.id + '">Confirm delete</button> <button class="btn sec" data-a="sdelno">Cancel</button>' : ' <button class="btn del" data-a="sdelask" data-v="Q:' + x.id + '">Delete</button>') : '') + '</li>').join('') + '</ol>' + (q.length ? '' : '<div class="mu">No questions yet.</div>'); }
         return r + '</div>';
       }).join('') + '</div>';
