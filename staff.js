@@ -127,6 +127,25 @@
         '<div class="mu">Answer: ' + esc(a) + '</div></div>' + (canDel ? '<button class="btn del" data-a="delq" data-v="' + q.id + '">Remove</button>' : '') + '</div>';
     }).join('') + (S.qs.length > 300 ? '<div class="mu">Showing the first 300 of ' + S.qs.length + ' questions.</div>' : '');
   }
+  function sumH(v, mins, c) {
+    const tot = Object.keys(TYPES).reduce((a, k) => a + (num(v[k]) || 0), 0), m = num(mins) || 0;
+    const over = Object.keys(TYPES).filter(k => num(v[k]) > c[k]).map(k => 'You only have ' + c[k] + ' ' + TYPES[k].toLowerCase() + ' question(s).');
+    let per = '';
+    if (tot > 0 && m > 0) {
+      const sec = m * 60 / tot, r = Math.round(sec);
+      per = '<div>Time per question: <b>' + (sec < 60 ? (Number.isInteger(sec) ? sec : sec.toFixed(1)) + ' sec' : Math.floor(r / 60) + ' min' + (r % 60 ? ' ' + (r % 60) + ' sec' : '')) + '</b>' + (sec < 60 ? ' (about ' + (Math.round(sec / 6) / 10) + ' min)' : '') + '</div>';
+    }
+    return '<div><b>Questions per student: ' + tot + '</b> (' + Object.keys(TYPES).map(k => (num(v[k]) || 0) + ' ' + TYPES[k].toLowerCase()).join(' + ') + ')</div>' +
+      '<div>Time allowed: <b>' + m + ' min</b></div>' + (tot > 0 ? per : '<div>Choose at least one question.</div>') +
+      (over.length ? '<div style="color:#b3261e">' + over.join('<br>') + '</div>' : '');
+  }
+  document.addEventListener('input', e => {
+    const k = e.target && e.target.dataset && e.target.dataset.k;
+    if (!k || k.slice(0, 2) !== 'p_' || !document.getElementById('pubsum') || !S.t) return;
+    const v = {}, g = x => { const el = document.querySelector('[data-k="p_' + x + '"]'); return el ? el.value : 0; };
+    Object.keys(TYPES).forEach(t => { v[t] = g(t); });
+    document.getElementById('pubsum').innerHTML = sumH(v, g('min'), cntBy());
+  });
   function detH(t) {
     if (F.e_for !== t.id) { F.e_for = t.id; F.e_title = t.title; F.e_other = t.title_other || ''; F.e_subject = t.subject; }
     return '<div class="card"><h3>Test title and subject</h3>' +
@@ -164,7 +183,9 @@
     const d = k => F['p_' + k] !== undefined ? F['p_' + k] : String(t.mix && t.mix[k] ? Math.min(t.mix[k], c[k]) : c[k]);
     h += '<div class="card"><h3>Publish this test</h3><div class="mu">Your questions are sorted by type. Choose how many of each type every student receives. Each student gets a different random selection, in a different order, and the allowed time starts when they press Start.</div>';
     Object.keys(TYPES).forEach(k => { h += '<label>' + TYPES[k] + ' — you have ' + c[k] + ' (how many to give)</label><input type="number" min="0" max="' + c[k] + '" data-k="p_' + k + '" value="' + esc(d(k)) + '"' + (c[k] ? '' : ' disabled') + '>'; });
+    const dv = {}; Object.keys(TYPES).forEach(k => { dv[k] = d(k); });
     h += '<label>Allowed time (minutes)</label><input type="number" min="1" max="300" data-k="p_min" value="' + esc(F.p_min !== undefined ? F.p_min : t.duration_minutes) + '">' +
+      '<div class="ok2" id="pubsum" style="margin-top:12px">' + sumH(dv, F.p_min !== undefined ? F.p_min : t.duration_minutes, c) + '</div>' +
       '<div style="margin-top:10px"><button class="btn" data-a="publish">Publish</button></div></div>';
     return h + '<div class="card"><h3>Questions in this test (' + S.qs.length + ')</h3>' + qList(true) + '</div>';
   }
