@@ -4,14 +4,14 @@
   'use strict';
   const S = {edit: null, t: null, qs: [], mine: [], all: [], names: {}, open: null, openQs: {}, parsed: null, msg: null, cf: null,
     pend: [], act: [], rows: null, msgs: [], found: null, who: null, att: []};
-  const TITLES = ['ZEAL (Sunday School Manual)', 'Bible Quiz', 'Others'];
+  const TITLES = ['ZEAL (Sunday School Manual)', 'Bible Quiz', 'Practice'];
   const TYPES = {mcq: 'Multiple choice', tf: 'True / False', fill: 'Fill in the blank'};
   const isSuper = () => me && me.role === 'super';
   const isAd = () => me && (me.role === 'super' || me.role === 'coadmin');
-  const TN = t => t.title === 'Others' ? 'Others – ' + (t.title_other || '') : t.title;
+  const TN = t => t.title === 'Practice' ? 'Practice – ' + (t.title_other || '') : t.title;
   const ok = s => { S.msg = {k: 'ok', s: s}; }, bad = s => { S.msg = {k: 'err', s: s}; };
   const note = () => S.msg ? '<div class="' + (S.msg.k === 'ok' ? 'ok2' : 'err') + '">' + esc(S.msg.s) + '</div>' : '';
-  const SAFE = /^(Not enough|Choose at least|Allowed time|Students have already|Unpublish|There can only|Only the Super|No pending|Not allowed|No attempt|Person not found|Invalid number|The Super Admin account|Test not found|Question not found|Not enough questions would|cannot be moved to another title|Use Convert|This test is not under Others|Choose ZEAL|Test not found)/;
+  const SAFE = /^(Not enough|Choose at least|Allowed time|Students have already|Unpublish|There can only|Only the Super|No pending|Not allowed|No attempt|Person not found|Invalid number|The Super Admin account|Test not found|Question not found|Not enough questions would|cannot be moved to another title|Use Convert|This test is not under Practice|Choose ZEAL|Test not found)/;
   const fe = e => {
     if (e && e.code === '23503') return 'This test already has student results, so it cannot be deleted.';
     const m = (e && e.message) || ''; return SAFE.test(m) ? m : 'Something went wrong. Please try again.';
@@ -104,7 +104,7 @@
   function listH() {
     let h = '<div class="card"><h2>Set a new test</h2><div class="mu">One test is one subject under a title (for example Obedience under ZEAL), for one age group.</div>' +
       '<label>Test title *</label><select data-k="n_title" data-rr="1">' + opt(TITLES, F.n_title, 'Select…') + '</select>' +
-      (F.n_title === 'Others' ? '<label>Name of the title *</label><input data-k="n_other" maxlength="80" value="' + esc(F.n_other) + '">' : '') +
+      (F.n_title === 'Practice' ? '<label>Name of the practice *</label><input data-k="n_other" maxlength="80" value="' + esc(F.n_other) + '">' : '') +
       '<label>Subject *</label><input data-k="n_subject" maxlength="80" value="' + esc(F.n_subject) + '" placeholder="e.g. Obedience">' +
       '<label>Age group *</label><select data-k="n_age">' + opt(AG, F.n_age, 'Select…') + '</select>' + note() +
       '<div style="margin-top:10px"><button class="btn" data-a="create">Create test</button></div></div>';
@@ -159,15 +159,15 @@
       '<div class="mu">A student who has already started the test can still finish it when you lock it. Times are in your device\'s time zone.</div></div>';
   }
   function copyH(t) {
-    const o = [t.title].concat(TITLES.filter(x => x !== 'Others' && x !== t.title));
-    return '<div class="card"><h3>Duplicate or copy this test</h3><div class="mu">Makes a separate draft copy with all its questions, under the same title (a duplicate) or another title. This test stays exactly as it is' + (t.title === 'Others' ? ', so it also remains in Others' : '') + '.</div>' +
+    const o = [t.title].concat(TITLES.filter(x => x !== 'Practice' && x !== t.title));
+    return '<div class="card"><h3>Duplicate or copy this test</h3><div class="mu">Makes a separate draft copy with all its questions, under the same title (a duplicate) or another title. This test stays exactly as it is' + (t.title === 'Practice' ? ', so it also remains in Practice' : '') + '.</div>' +
       '<div class="row" style="margin-top:8px">' + o.map(x => (S.cf === 'copy:' + x ? '<button class="btn" data-a="copydo" data-v="' + esc(x) + '">Yes, ' + (x === t.title ? 'duplicate' : 'copy to ' + esc(x)) + '</button><button class="btn sec" data-a="sdelno">Cancel</button>' : '<button class="btn sec" data-a="sdelask" data-v="copy:' + esc(x) + '">' + (x === t.title ? 'Duplicate under ' + esc(x) : 'Copy to ' + esc(x)) + '</button>')).join('') + '</div></div>';
   }
   function detH(t) {
     if (F.e_for !== t.id) { F.e_for = t.id; F.e_title = t.title; F.e_other = t.title_other || ''; F.e_subject = t.subject; }
     return '<div class="card"><h3>Test title and subject</h3>' +
-      '<label>Test title *</label><select data-k="e_title" data-rr="1">' + opt(t.title === 'Others' ? ['Others'] : TITLES, F.e_title, 'Select…') + '</select>' +
-      (F.e_title === 'Others' ? '<label>Name of the title *</label><input data-k="e_other" maxlength="80" value="' + esc(F.e_other) + '">' : '') +
+      '<label>Test title *</label><select data-k="e_title" data-rr="1">' + opt(t.title === 'Practice' ? ['Practice'] : TITLES, F.e_title, 'Select…') + '</select>' +
+      (F.e_title === 'Practice' ? '<label>Name of the practice *</label><input data-k="e_other" maxlength="80" value="' + esc(F.e_other) + '">' : '') +
       '<label>Subject *</label><input data-k="e_subject" maxlength="80" value="' + esc(F.e_subject) + '">' +
       '<div class="mu">' + (t.status === 'published' ? 'This test is live. Changes show to students straight away, and results move to the new title.' : 'You can change these at any time.') + '</div>' +
       '<div style="margin-top:10px"><button class="btn" data-a="savedet">Save title and subject</button></div></div>' + copyH(t);
@@ -212,17 +212,17 @@
   const resetP = () => { ['p_mcq', 'p_tf', 'p_fill', 'p_min'].forEach(k => delete F[k]); };
   acts.create = async () => {
     const t = F.n_title, s = (F.n_subject || '').trim();
-    if (!t || !s || !F.n_age || (t === 'Others' && !(F.n_other || '').trim())) { bad('Choose a title, enter a subject and choose an age group.'); return R(); }
-    const r = await sb.from('tests').insert({created_by: me.id, title: t, title_other: t === 'Others' ? F.n_other.trim() : null, subject: s, age_group: F.n_age, status: 'draft'}).select('id').single();
+    if (!t || !s || !F.n_age || (t === 'Practice' && !(F.n_other || '').trim())) { bad('Choose a title, enter a subject and choose an age group.'); return R(); }
+    const r = await sb.from('tests').insert({created_by: me.id, title: t, title_other: t === 'Practice' ? F.n_other.trim() : null, subject: s, age_group: F.n_age, status: 'draft'}).select('id').single();
     if (r.error) { bad(fe(r.error)); return R(); }
     S.edit = r.data.id; F.n_subject = ''; S.msg = null; S.parsed = null; resetP(); go('build');
   };
   acts.open = d => { S.edit = d.v; S.msg = null; S.parsed = null; resetP(); go('build'); };
   acts.savedet = async () => {
     const t = F.e_title, sj = (F.e_subject || '').trim();
-    if (!t || !sj || (t === 'Others' && !(F.e_other || '').trim())) { bad('Choose a title and enter a subject.'); return R(); }
+    if (!t || !sj || (t === 'Practice' && !(F.e_other || '').trim())) { bad('Choose a title and enter a subject.'); return R(); }
     S.cf = null;
-    const r = await sb.from('tests').update({title: t, title_other: t === 'Others' ? F.e_other.trim() : null, subject: sj}).eq('id', S.edit).select('id');
+    const r = await sb.from('tests').update({title: t, title_other: t === 'Practice' ? F.e_other.trim() : null, subject: sj}).eq('id', S.edit).select('id');
     if (r.error) bad(fe(r.error)); else if (!r.data || !r.data.length) bad('Not allowed.'); else { ok('Title and subject saved.'); F.e_for = null; }
     go('build');
   };
@@ -388,7 +388,7 @@
     const A = {}, lo = F.r_min !== undefined && F.r_min !== '' ? +F.r_min : null, hi = F.r_max !== undefined && F.r_max !== '' ? +F.r_max : null;
     (S.rows || []).forEach(r => {
       const tk = r.title + '|' + (r.title_other || ''), a = A[r.quiz_age_group] = A[r.quiz_age_group] || {};
-      const g = a[tk] = a[tk] || {name: r.title === 'Others' ? 'Others – ' + (r.title_other || '') : r.title, subs: [], st: {}};
+      const g = a[tk] = a[tk] || {name: r.title === 'Practice' ? 'Practice – ' + (r.title_other || '') : r.title, subs: [], st: {}};
       if (g.subs.indexOf(r.subject) < 0) g.subs.push(r.subject);
       const s = g.st[r.student_id] = g.st[r.student_id] || {p: r, by: {}, sc: 0, tt: 0};
       const x = s.by[r.subject] = s.by[r.subject] || {s: 0, t: 0}; x.s += r.score || 0; x.t += r.total || 0; s.sc += r.score || 0; s.tt += r.total || 0;
@@ -466,7 +466,7 @@
       h += '<div class="card"><h3>Matches</h3>' + (S.found.length ? S.found.map(p => '<div class="item row sp"><div>' + esc(p.first_name + ' ' + p.last_name) + '<div class="mu">' + esc(p.phone) + ' · ages ' + esc(p.age_group) + ' · ' + esc(p.zone) + '</div></div><button class="btn sec" data-a="rspick" data-v="' + p.id + '">Select</button></div>').join('') : '<div class="mu">No student found.</div>') + '</div>';
     }
     if (S.who) {
-      h += '<div class="card"><h3>' + esc(S.who.first_name + ' ' + S.who.last_name) + '</h3>' + (S.att.length ? S.att.map(a => { const t = a.tests || {}; return '<div class="item row sp"><div>' + esc((t.title === 'Others' ? 'Others – ' + (t.title_other || '') : t.title) + ' · ' + t.subject) + '<div class="mu">' + (a.score == null ? 'In progress' : a.score + ' / ' + a.total) + ' · ' + dt(a.submitted_at || a.started_at) + '</div></div>' +
+      h += '<div class="card"><h3>' + esc(S.who.first_name + ' ' + S.who.last_name) + '</h3>' + (S.att.length ? S.att.map(a => { const t = a.tests || {}; return '<div class="item row sp"><div>' + esc((t.title === 'Practice' ? 'Practice – ' + (t.title_other || '') : t.title) + ' · ' + t.subject) + '<div class="mu">' + (a.score == null ? 'In progress' : a.score + ' / ' + a.total) + ' · ' + dt(a.submitted_at || a.started_at) + '</div></div>' +
         (S.cf === a.test_id ? '<button class="btn del" data-a="rsdo" data-v="' + a.test_id + '">Confirm reset</button>' : '<button class="btn del" data-a="rsask" data-v="' + a.test_id + '">Reset</button>') + '</div>'; }).join('') : '<div class="mu">This student has not started any test.</div>') + '</div>';
     }
     return h;

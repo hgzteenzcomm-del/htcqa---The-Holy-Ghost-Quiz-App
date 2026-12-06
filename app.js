@@ -164,7 +164,7 @@ function R() {
 }
 
 /* ---------- student: tests ---------- */
-const tk = t => t.title === 'Others' ? 'Others – ' + (t.title_other || '') : t.title;
+const tk = t => t.title === 'Practice' ? 'Practice – ' + (t.title_other || '') : t.title;
 const nq = t => Object.values(t.mix || {}).reduce((s, x) => s + (+x || 0), 0);
 const mixTxt = t => { const m = t.mix || {}, p = [[m.mcq, 'multiple choice'], [m.tf, 'true/false'], [m.fill, 'fill-in']].filter(x => +x[0] > 0).map(x => x[0] + ' ' + x[1]); return p.length ? ' (' + p.join(', ') + ')' : ''; };
 LOAD.tests = async () => {
@@ -177,13 +177,13 @@ const lockInfo = t => t.locked ? '🔒 Locked' : t.opens_at && Date.parse(t.open
 V.tests = () => {
   if (T) return T.done ? doneH() : takeH();
   const A = {}; (D.att || []).forEach(a => A[a.test_id] = a);
-  let h = '<div class="card"><h2>Hello, ' + esc(me.first_name) + '</h2><div class="mu">Tests for ages ' + esc(me.age_group) + '. Each test can be taken once, except tests under <b>Others</b>, which you can take as many times as you like (your best score counts). The timer starts as soon as you press Start.</div>' + noteH() + '</div>';
+  let h = '<div class="card"><h2>Hello, ' + esc(me.first_name) + '</h2><div class="mu">Tests for ages ' + esc(me.age_group) + '. Each test can be taken once, except tests under <b>Practice</b>, which you can take as many times as you like (your best score counts). The timer starts as soon as you press Start.</div>' + noteH() + '</div>';
   const G = {}; (D.tests || []).forEach(t => (G[tk(t)] = G[tk(t)] || []).push(t));
   if (!Object.keys(G).length) h += '<div class="card mu">No tests are available for your age group yet.</div>';
   for (const g in G) {
     h += '<div class="card"><h3>' + esc(g) + '</h3>' + G[g].map(t => {
       const a = A[t.id]; let b;
-      if (t.title === 'Others') {
+      if (t.title === 'Practice') {
         const mine = (D.att || []).filter(x => x.test_id === t.id), open = mine.find(x => x.status === 'in_progress' && Date.parse(x.deadline) > Date.now()),
           dn = mine.filter(x => x.status !== 'in_progress' && x.total), bp = dn.reduce((m, x) => Math.max(m, (x.score || 0) / x.total), -1), bx = dn.find(x => (x.score || 0) / x.total === bp);
         return '<div class="item row sp"><div>' + esc(t.subject) + '<div class="mu">' + nq(t) + ' questions' + mixTxt(t) + ' · ' + t.duration_minutes + ' min · can be repeated' + (bx ? ' · best ' + bx.score + '/' + bx.total + ' · ' + dn.length + ' attempt' + (dn.length > 1 ? 's' : '') : '') + '</div></div>' +
@@ -260,7 +260,7 @@ function grp(rows) {
   const G = {};
   rows.forEach(r => {
     const k = r.title + '|' + (r.title_other || '');
-    const g = G[k] = G[k] || {key: k, title: r.title, other: r.title_other, name: r.title === 'Others' ? 'Others – ' + (r.title_other || '') : r.title, rows: [], sc: 0, tt: 0};
+    const g = G[k] = G[k] || {key: k, title: r.title, other: r.title_other, name: r.title === 'Practice' ? 'Practice – ' + (r.title_other || '') : r.title, rows: [], sc: 0, tt: 0};
     g.rows.push(r); g.sc += r.score || 0; g.tt += r.total || 0;
   });
   return G;
