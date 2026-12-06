@@ -11,7 +11,7 @@
   const TN = t => t.title === 'Others' ? 'Others – ' + (t.title_other || '') : t.title;
   const ok = s => { S.msg = {k: 'ok', s: s}; }, bad = s => { S.msg = {k: 'err', s: s}; };
   const note = () => S.msg ? '<div class="' + (S.msg.k === 'ok' ? 'ok2' : 'err') + '">' + esc(S.msg.s) + '</div>' : '';
-  const SAFE = /^(Not enough|Choose at least|Allowed time|Students have already|Unpublish|There can only|Only the Super|No pending|Not allowed|No attempt|Person not found|Invalid number|The Super Admin account|Test not found|Question not found|Not enough questions would|cannot be moved to another title)/;
+  const SAFE = /^(Not enough|Choose at least|Allowed time|Students have already|Unpublish|There can only|Only the Super|No pending|Not allowed|No attempt|Person not found|Invalid number|The Super Admin account|Test not found|Question not found|Not enough questions would|cannot be moved to another title|Use Convert|This test is not under Others|Choose ZEAL|Test not found)/;
   const fe = e => {
     if (e && e.code === '23503') return 'This test already has student results, so it cannot be deleted.';
     const m = (e && e.message) || ''; return SAFE.test(m) ? m : 'Something went wrong. Please try again.';
@@ -146,14 +146,19 @@
     Object.keys(TYPES).forEach(t => { v[t] = g(t); });
     document.getElementById('pubsum').innerHTML = sumH(v, g('min'), cntBy());
   });
+  function copyH(t) {
+    const o = TITLES.filter(x => x !== 'Others' && x !== t.title);
+    return '<div class="card"><h3>Copy this test</h3><div class="mu">Makes a separate draft copy with all its questions under another title. This test stays exactly as it is' + (t.title === 'Others' ? ', so it also remains in Others' : '') + '.</div>' +
+      '<div class="row" style="margin-top:8px">' + o.map(x => (S.cf === 'copy:' + x ? '<button class="btn" data-a="copydo" data-v="' + esc(x) + '">Yes, copy to ' + esc(x) + '</button><button class="btn sec" data-a="sdelno">Cancel</button>' : '<button class="btn sec" data-a="sdelask" data-v="copy:' + esc(x) + '">Copy to ' + esc(x) + '</button>')).join('') + '</div></div>';
+  }
   function detH(t) {
     if (F.e_for !== t.id) { F.e_for = t.id; F.e_title = t.title; F.e_other = t.title_other || ''; F.e_subject = t.subject; }
     return '<div class="card"><h3>Test title and subject</h3>' +
-      '<label>Test title *</label><select data-k="e_title" data-rr="1">' + opt(TITLES, F.e_title, 'Select…') + '</select>' +
+      '<label>Test title *</label><select data-k="e_title" data-rr="1">' + opt(t.title === 'Others' ? ['Others'] : TITLES, F.e_title, 'Select…') + '</select>' +
       (F.e_title === 'Others' ? '<label>Name of the title *</label><input data-k="e_other" maxlength="80" value="' + esc(F.e_other) + '">' : '') +
       '<label>Subject *</label><input data-k="e_subject" maxlength="80" value="' + esc(F.e_subject) + '">' +
       '<div class="mu">' + (t.status === 'published' ? 'This test is live. Changes show to students straight away, and results move to the new title.' : 'You can change these at any time.') + '</div>' +
-      '<div style="margin-top:10px"><button class="btn" data-a="savedet">Save title and subject</button></div></div>';
+      '<div style="margin-top:10px"><button class="btn" data-a="savedet">Save title and subject</button></div></div>' + copyH(t);
   }
   function editorH() {
     const t = S.t, live = t.status === 'published', c = cntBy();
@@ -202,9 +207,16 @@
   acts.savedet = async () => {
     const t = F.e_title, sj = (F.e_subject || '').trim();
     if (!t || !sj || (t === 'Others' && !(F.e_other || '').trim())) { bad('Choose a title and enter a subject.'); return R(); }
+    S.cf = null;
     const r = await sb.from('tests').update({title: t, title_other: t === 'Others' ? F.e_other.trim() : null, subject: sj}).eq('id', S.edit).select('id');
     if (r.error) bad(fe(r.error)); else if (!r.data || !r.data.length) bad('Not allowed.'); else { ok('Title and subject saved.'); F.e_for = null; }
     go('build');
+  };
+  acts.copydo = async d => {
+    S.cf = null;
+    const r = await sb.rpc('copy_test', {p_test: S.edit, p_title: d.v});
+    if (r.error) { bad(fe(r.error)); return go('build'); }
+    S.edit = r.data; S.t = null; S.parsed = null; F.e_for = null; resetP(); ok('Copied. You are now editing the new draft copy under ' + d.v + '; the original is unchanged.'); go('build');
   };
   acts.closeEd = () => { S.edit = null; S.t = null; S.msg = null; S.parsed = null; go('build'); };
   acts.askdel = d => { S.cf = d.v; R(); };
