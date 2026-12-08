@@ -100,13 +100,17 @@
     }
     if (!S.edit) { const r = await sb.from('tests').select('id,title,title_other,subject,age_group,status,locked,opens_at').eq('created_by', me.id).order('created_at', {ascending: false}); S.mine = r.data || []; }
   };
+  // YAYA / Adult manuals belong only to their own age group
+  const ageFor = t => t === 'YAYA Sunday School Manual' ? ['YAYA'] : t === 'Adult Sunday School Manual' ? ['Adult'] : AG;
+  const titlesFor = a => TITLES.filter(x => ageFor(x).indexOf(a) >= 0);
   const opt = (arr, v, ph) => '<option value="">' + ph + '</option>' + arr.map(x => '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>').join('');
   function listH() {
+    { const al = ageFor(F.n_title); if (F.n_age && al.indexOf(F.n_age) < 0) F.n_age = ''; if (al.length === 1) F.n_age = al[0]; }
     let h = '<div class="card"><h2>Set a new test</h2><div class="mu">One test is one subject under a title (for example Obedience under ZEAL), for one age group.</div>' +
       '<label>Test title *</label><select data-k="n_title" data-rr="1">' + opt(TITLES, F.n_title, 'Select…') + '</select>' +
       (F.n_title === 'Practice' ? '<label>Name of the practice *</label><input data-k="n_other" maxlength="80" value="' + esc(F.n_other) + '">' : '') +
       '<label>Subject *</label><input data-k="n_subject" maxlength="80" value="' + esc(F.n_subject) + '" placeholder="e.g. Obedience">' +
-      '<label>Age group *</label><select data-k="n_age">' + opt(AG, F.n_age, 'Select…') + '</select>' + note() +
+      '<label>Age group *</label><select data-k="n_age">' + opt(ageFor(F.n_title), F.n_age, 'Select…') + '</select>' + note() +
       '<div style="margin-top:10px"><button class="btn" data-a="create">Create test</button></div></div>';
     h += '<div class="card"><h3>My tests</h3>';
     if (!S.mine.length) h += '<div class="mu">You have not created any test yet.</div>';
@@ -161,12 +165,12 @@
   function copyH(t) {
     const o = [t.title].concat(TITLES.filter(x => x !== 'Practice' && x !== t.title));
     return '<div class="card"><h3>Duplicate or copy this test</h3><div class="mu">Makes a separate draft copy with all its questions, under the same title (a duplicate) or another title. This test stays exactly as it is' + (t.title === 'Practice' ? ', so it also remains in Practice' : '') + '.</div>' +
-      '<div class="row" style="margin-top:8px">' + o.map(x => (S.cf === 'copy:' + x ? '<button class="btn" data-a="copydo" data-v="' + esc(x) + '">Yes, ' + (x === t.title ? 'duplicate' : 'copy to ' + esc(x)) + '</button><button class="btn sec" data-a="sdelno">Cancel</button>' : '<button class="btn sec" data-a="sdelask" data-v="copy:' + esc(x) + '">' + (x === t.title ? 'Duplicate under ' + esc(x) : 'Copy to ' + esc(x)) + '</button>')).join('') + '</div></div>';
+      '<div class="row" style="margin-top:8px">' + o.map(x => (S.cf === 'copy:' + x ? '<button class="btn" data-a="copydo" data-v="' + esc(x) + '">Yes, ' + (x === t.title ? 'duplicate' : 'copy to ' + esc(x)) + '</button><button class="btn sec" data-a="sdelno">Cancel</button>' : '<button class="btn sec" data-a="sdelask" data-v="copy:' + esc(x) + '">' + (x === t.title ? 'Duplicate under ' + esc(x) : 'Copy to ' + esc(x) + (ageFor(x).length === 1 && ageFor(x)[0] !== t.age_group ? ' (becomes ' + esc(ageFor(x)[0]) + ')' : '')) + '</button>')).join('') + '</div></div>';
   }
   function detH(t) {
     if (F.e_for !== t.id) { F.e_for = t.id; F.e_title = t.title; F.e_other = t.title_other || ''; F.e_subject = t.subject; }
     return '<div class="card"><h3>Test title and subject</h3>' +
-      '<label>Test title *</label><select data-k="e_title" data-rr="1">' + opt(t.title === 'Practice' ? ['Practice'] : TITLES, F.e_title, 'Select…') + '</select>' +
+      '<label>Test title *</label><select data-k="e_title" data-rr="1">' + opt(t.title === 'Practice' ? ['Practice'] : titlesFor(t.age_group), F.e_title, 'Select…') + '</select>' +
       (F.e_title === 'Practice' ? '<label>Name of the practice *</label><input data-k="e_other" maxlength="80" value="' + esc(F.e_other) + '">' : '') +
       '<label>Subject *</label><input data-k="e_subject" maxlength="80" value="' + esc(F.e_subject) + '">' +
       '<div class="mu">' + (t.status === 'published' ? 'This test is live. Changes show to students straight away, and results move to the new title.' : 'You can change these at any time.') + '</div>' +
