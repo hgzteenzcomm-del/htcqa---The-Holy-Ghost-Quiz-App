@@ -5,7 +5,8 @@ const CFG = {url: 'https://hujnxleagbhlifqzmvfb.supabase.co', key: 'sb_publishab
   mail: 'https://script.google.com/macros/s/AKfycbwRAk0ELz6Zu16R4KhWRe6RQiyQZpqo6qpGqXBooafuAnmbyPhbOQKjMrG-YFkY4u9Z/exec'};   // Google mail-bridge address; filled in after the email setup step
 const HASH = location.hash || '';
 const RECOVERY = /type=recovery/.test(HASH), LINKERR = /error_code=|error=access_denied/.test(HASH);
-const AG = ['4-5', '6-8', '9-12', '13-15', '16-19'];
+const AG = ['4-5', '6-8', '9-12', '13-15', '16-19', 'YAYA', 'Adult'];
+const agl = a => /^\d/.test(a) ? 'Ages ' + a : a;   // label: "Ages 6-8", "YAYA", "Adult"
 const REM = 'htcqa_remember';
 const RN = {student: 'Student', tutor: 'Tutor', coadmin: 'Co-admin', super: 'Super Admin'};
 
@@ -177,7 +178,7 @@ const lockInfo = t => t.locked ? '🔒 Locked' : t.opens_at && Date.parse(t.open
 V.tests = () => {
   if (T) return T.done ? doneH() : takeH();
   const A = {}; (D.att || []).forEach(a => A[a.test_id] = a);
-  let h = '<div class="card"><h2>Hello, ' + esc(me.first_name) + '</h2><div class="mu">Tests for ages ' + esc(me.age_group) + '. Each test can be taken once, except tests under <b>Practice</b>, which you can take as many times as you like (your best score counts). The timer starts as soon as you press Start.</div>' + noteH() + '</div>';
+  let h = '<div class="card"><h2>Hello, ' + esc(me.first_name) + '</h2><div class="mu">Tests for ' + esc(/^\d/.test(me.age_group) ? 'ages ' + me.age_group : 'the ' + me.age_group + ' group') + '. Each test can be taken once, except tests under <b>Practice</b>, which you can take as many times as you like (your best score counts). The timer starts as soon as you press Start.</div>' + noteH() + '</div>';
   const G = {}; (D.tests || []).forEach(t => (G[tk(t)] = G[tk(t)] || []).push(t));
   if (!Object.keys(G).length) h += '<div class="card mu">No tests are available for your age group yet.</div>';
   for (const g in G) {

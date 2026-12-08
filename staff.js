@@ -4,7 +4,7 @@
   'use strict';
   const S = {edit: null, t: null, qs: [], mine: [], all: [], names: {}, open: null, openQs: {}, parsed: null, msg: null, cf: null,
     pend: [], act: [], rows: null, msgs: [], found: null, who: null, att: []};
-  const TITLES = ['ZEAL (Sunday School Manual)', 'Bible Quiz', 'Practice'];
+  const TITLES = ['ZEAL (Sunday School Manual)', 'Bible Quiz', 'YAYA Sunday School Manual', 'Adult Sunday School Manual', 'Practice'];
   const TYPES = {mcq: 'Multiple choice', tf: 'True / False', fill: 'Fill in the blank'};
   const isSuper = () => me && me.role === 'super';
   const isAd = () => me && (me.role === 'super' || me.role === 'coadmin');
@@ -111,7 +111,7 @@
     h += '<div class="card"><h3>My tests</h3>';
     if (!S.mine.length) h += '<div class="mu">You have not created any test yet.</div>';
     S.mine.forEach(t => {
-      h += '<div class="item row sp"><div>' + esc(t.subject) + ' <span class="pill">' + stP(t) + '</span><div class="mu">' + esc(TN(t)) + ' · Ages ' + esc(t.age_group) + '</div></div>' +
+      h += '<div class="item row sp"><div>' + esc(t.subject) + ' <span class="pill">' + stP(t) + '</span><div class="mu">' + esc(TN(t)) + ' · ' + esc(agl(t.age_group)) + '</div></div>' +
         '<div class="row"><button class="btn sec" data-a="open" data-v="' + t.id + '">Open</button>' +
         (S.cf === t.id ? '<button class="btn del" data-a="deltest" data-v="' + t.id + '">Confirm delete</button>' : '<button class="btn del" data-a="askdel" data-v="' + t.id + '">Delete</button>') + '</div></div>';
     });
@@ -174,7 +174,7 @@
   }
   function editorH() {
     const t = S.t, live = t.status === 'published', c = cntBy();
-    let h = '<div class="card"><div class="row sp"><div><h2>' + esc(t.subject) + '</h2><div class="mu">' + esc(TN(t)) + ' · Ages ' + esc(t.age_group) + ' · ' + (live ? 'Published' : 'Draft') + ' · ' + S.qs.length + ' questions in the pool</div></div><button class="btn sec" data-a="closeEd">Back</button></div>' + note() + '</div>';
+    let h = '<div class="card"><div class="row sp"><div><h2>' + esc(t.subject) + '</h2><div class="mu">' + esc(TN(t)) + ' · ' + esc(agl(t.age_group)) + ' · ' + (live ? 'Published' : 'Draft') + ' · ' + S.qs.length + ' questions in the pool</div></div><button class="btn sec" data-a="closeEd">Back</button></div>' + note() + '</div>';
     h += detH(t);
     if (live) {
       return h + availH(t) + '<div class="card"><div class="mu">This test is live (' + t.duration_minutes + ' min; ' + (t.mix.mcq || 0) + ' multiple choice, ' + (t.mix.tf || 0) + ' true/false, ' + (t.mix.fill || 0) + ' fill-in per student). To change its questions, unpublish it first. This is only possible before any student has taken it.</div><div style="margin-top:10px"><button class="btn sec" data-a="unpub">Unpublish</button></div></div><div class="card"><h3>Questions</h3>' + qList(false) + '</div>';
@@ -313,7 +313,7 @@
     Object.keys(G).forEach(g => {
       h += '<div class="card"><h3>' + esc(g) + '</h3>' + G[g].map(t => {
         const mine = t.created_by === me.id, by = mine ? 'you' : (isAd() ? (S.names[t.created_by] || 'unknown') : 'another tutor');
-        let r = '<div class="item"><div class="row sp"><div>' + esc(t.subject) + ' <span class="pill">' + stP(t) + '</span><div class="mu">Ages ' + esc(t.age_group) + ' · by ' + esc(by) + '</div></div><div class="row"><button class="btn sec" data-a="viewq" data-v="' + t.id + '">' + (S.open === t.id ? 'Hide' : 'View') + ' questions</button>' + ((mine || isAd()) ? '<button class="btn sec" data-a="open" data-v="' + t.id + '">Edit</button>' : '') + (isSuper() ? (S.cf === 'T:' + t.id ? '<button class="btn del" data-a="sdeltest" data-v="' + t.id + '">Yes, delete for ever</button><button class="btn sec" data-a="sdelno">Cancel</button>' : '<button class="btn del" data-a="sdelask" data-v="T:' + t.id + '">Delete for ever</button>') : '') + '</div></div>' + (S.cf === 'T:' + t.id ? '<div class="err">This permanently deletes this test, ALL its questions and EVERY student result for it. It cannot be undone.</div>' : '');
+        let r = '<div class="item"><div class="row sp"><div>' + esc(t.subject) + ' <span class="pill">' + stP(t) + '</span><div class="mu">' + esc(agl(t.age_group)) + ' · by ' + esc(by) + '</div></div><div class="row"><button class="btn sec" data-a="viewq" data-v="' + t.id + '">' + (S.open === t.id ? 'Hide' : 'View') + ' questions</button>' + ((mine || isAd()) ? '<button class="btn sec" data-a="open" data-v="' + t.id + '">Edit</button>' : '') + (isSuper() ? (S.cf === 'T:' + t.id ? '<button class="btn del" data-a="sdeltest" data-v="' + t.id + '">Yes, delete for ever</button><button class="btn sec" data-a="sdelno">Cancel</button>' : '<button class="btn del" data-a="sdelask" data-v="T:' + t.id + '">Delete for ever</button>') : '') + '</div></div>' + (S.cf === 'T:' + t.id ? '<div class="err">This permanently deletes this test, ALL its questions and EVERY student result for it. It cannot be undone.</div>' : '');
         if (S.open === t.id) { const q = S.openQs[t.id] || []; r += '<ol>' + q.slice(0, 300).map(x => '<li>' + esc(x.body) + ' <span class="mu">(' + TYPES[x.qtype] + ')</span>' + (isSuper() ? (S.cf === 'Q:' + x.id ? ' <button class="btn del" data-a="sdelq" data-v="' + x.id + '">Confirm delete</button> <button class="btn sec" data-a="sdelno">Cancel</button>' : ' <button class="btn del" data-a="sdelask" data-v="Q:' + x.id + '">Delete</button>') : '') + '</li>').join('') + '</ol>' + (q.length ? '' : '<div class="mu">No questions yet.</div>'); }
         return r + '</div>';
       }).join('') + '</div>';
@@ -349,7 +349,7 @@
     S.act = await pg((a, b) => sb.from('profiles').select('*').eq('status', 'active').in('role', ['tutor', 'coadmin']).order('created_at').order('id').range(a, b));
   };
   const RL = {tutor: 'Tutor', coadmin: 'Co-admin'};
-  const det = u => esc(u.gender) + ' · ' + esc(u.phone) + ' · ' + esc(u.email) + ' · teaches ages ' + esc(u.age_group) + ' · ' + esc(u.parish) + ' parish, ' + esc(u.zone) + ' zone, ' + esc(u.province);
+  const det = u => esc(u.gender) + ' · ' + esc(u.phone) + ' · ' + esc(u.email) + ' · teaches ' + esc(agl(u.age_group)) + ' · ' + esc(u.parish) + ' parish, ' + esc(u.zone) + ' zone, ' + esc(u.province);
   views.appr = () => {
     const sup = me.role === 'super';
     let h = '<div class="card"><h2>Pending applications</h2>' + note();
@@ -406,12 +406,12 @@
     let h = '<div class="card"><div class="row sp"><div><h2>Results</h2><div class="mu">Students are ranked by grand score (total correct ÷ total questions across the subjects under a title), highest first, within each age group.</div></div><button class="btn" data-a="xl" data-v="all">Download all (Excel)</button></div>' +
       '<div class="row" style="margin-top:8px"><div style="flex:1;min-width:130px"><label>Taken from</label><input type="date" data-k="r_from" value="' + esc(F.r_from) + '"></div><div style="flex:1;min-width:130px"><label>Taken up to</label><input type="date" data-k="r_to" value="' + esc(F.r_to) + '"></div>' +
       '<div style="flex:1;min-width:110px"><label>Grand score from %</label><input type="number" min="0" max="100" data-k="r_min" value="' + esc(F.r_min) + '"></div><div style="flex:1;min-width:110px"><label>Grand score up to %</label><input type="number" min="0" max="100" data-k="r_max" value="' + esc(F.r_max) + '"></div>' +
-      '<div style="flex:1;min-width:110px"><label>Age group</label><select data-k="r_age"><option value="">All</option>' + AG.map(a => '<option' + (a === F.r_age ? ' selected' : '') + '>' + a + '</option>').join('') + '</select></div></div>' +
+      '<div style="flex:1;min-width:110px"><label>Age group</label><select data-k="r_age"><option value="">All</option>' + AG.map(a => '<option' + (a === F.r_age ? ' selected' : '') + '>' + esc(agl(a)) + '</option>').join('') + '</select></div></div>' +
       '<div class="row" style="margin-top:10px"><button class="btn" data-a="applyres">Apply filters</button><button class="btn sec" data-a="clearres">Clear</button></div>' + note() + '</div>';
     let any = false;
     AG.forEach(age => {
       if (!B[age]) return; any = true;
-      h += '<div class="card"><div class="row sp"><h2>Ages ' + age + '</h2><button class="btn sec" data-a="xl" data-v="' + age + '">Download Excel</button></div>';
+      h += '<div class="card"><div class="row sp"><h2>' + esc(agl(age)) + '</h2><button class="btn sec" data-a="xl" data-v="' + age + '">Download Excel</button></div>';
       Object.keys(B[age]).sort().forEach(k => {
         const g = B[age][k];
         h += '<h3 style="margin-top:12px">' + esc(g.name) + ' <span class="mu">(' + g.list.length + ' student' + (g.list.length === 1 ? '' : 's') + ')</span></h3>';
@@ -440,7 +440,7 @@
         rows.push([i + 1, cell(B[age][k].name), cell(p.first_name), cell(p.last_name), p.gender, p.age_group, cell(p.province), cell(p.zone), cell(p.phone), cell(p.email)]
           .concat(subs.map(x => s.by[x] ? s.by[x].s : ''), [s.sc, s.tt, s.pct]));
       }));
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Ages ' + age);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), agl(age));
     });
     const blob = new Blob([XLSX.write(wb, {bookType: 'xlsx', type: 'array'})], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'HTCQA_Results_' + (d.v === 'all' ? 'All_Ages' : 'Ages_' + d.v) + '.xlsx';
@@ -463,7 +463,7 @@
   views.reset = () => {
     let h = '<div class="card"><h2>Reset a score</h2><div class="mu">Clears a student’s result for one test so they can take it again. Only you can do this.</div><label>Find a student (first name, last name or phone number — one word)</label><div class="row"><input data-k="rs_q" maxlength="40" value="' + esc(F.rs_q) + '" style="flex:1"><button class="btn" data-a="rsfind">Search</button></div>' + note() + '</div>';
     if (S.found) {
-      h += '<div class="card"><h3>Matches</h3>' + (S.found.length ? S.found.map(p => '<div class="item row sp"><div>' + esc(p.first_name + ' ' + p.last_name) + '<div class="mu">' + esc(p.phone) + ' · ages ' + esc(p.age_group) + ' · ' + esc(p.zone) + '</div></div><button class="btn sec" data-a="rspick" data-v="' + p.id + '">Select</button></div>').join('') : '<div class="mu">No student found.</div>') + '</div>';
+      h += '<div class="card"><h3>Matches</h3>' + (S.found.length ? S.found.map(p => '<div class="item row sp"><div>' + esc(p.first_name + ' ' + p.last_name) + '<div class="mu">' + esc(p.phone) + ' · ' + esc(agl(p.age_group)) + ' · ' + esc(p.zone) + '</div></div><button class="btn sec" data-a="rspick" data-v="' + p.id + '">Select</button></div>').join('') : '<div class="mu">No student found.</div>') + '</div>';
     }
     if (S.who) {
       h += '<div class="card"><h3>' + esc(S.who.first_name + ' ' + S.who.last_name) + '</h3>' + (S.att.length ? S.att.map(a => { const t = a.tests || {}; return '<div class="item row sp"><div>' + esc((t.title === 'Practice' ? 'Practice – ' + (t.title_other || '') : t.title) + ' · ' + t.subject) + '<div class="mu">' + (a.score == null ? 'In progress' : a.score + ' / ' + a.total) + ' · ' + dt(a.submitted_at || a.started_at) + '</div></div>' +
@@ -524,7 +524,7 @@
     let h = '<div class="card"><h2>All users</h2><div class="mu">Everyone who has signed up. Search by name, phone number or email (one word).</div>' +
       '<div class="row" style="margin-top:8px"><input data-k="u_q" maxlength="60" placeholder="Search…" value="' + esc(F.u_q) + '" style="flex:1;min-width:160px">' +
       '<select data-k="u_role">' + o(Object.keys(RN).map(k => [k, RN[k]]), F.u_role, 'All roles') + '</select>' +
-      '<select data-k="u_age">' + o(AG.map(a => [a, 'Ages ' + a]), F.u_age, 'All age groups') + '</select>' +
+      '<select data-k="u_age">' + o(AG.map(a => [a, agl(a)]), F.u_age, 'All age groups') + '</select>' +
       '<select data-k="u_status">' + o([['active', 'Active'], ['pending', 'Pending'], ['rejected', 'Rejected'], ['suspended', 'Suspended']], F.u_status, 'All statuses') + '</select></div>' +
       '<div class="row" style="margin-top:10px"><button class="btn" data-a="usearch">Search</button><button class="btn sec" data-a="uxl">Download Excel</button></div>' + note() + '</div>';
     const cu = S.cf && S.cf.slice(0, 2) === 'U:' ? U.rows.find(u => 'U:' + u.id === S.cf) : null;
