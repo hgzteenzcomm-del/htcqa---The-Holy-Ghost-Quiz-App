@@ -26,7 +26,7 @@ const dt = x => new Date(x).toLocaleDateString('en-GB', {day: '2-digit', month: 
 const ordn = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({1: 'st', 2: 'nd', 3: 'rd'}[n % 10] || 'th'));
 const wordsN = s => (String(s).match(/\S+/g) || []).length;
 const opts = a => a.map(x => [x, x]);
-const friendly = e => { const m = (e && e.message) || ''; return /already taken this test|not available|no questions|Students only|Too many messages|already registered to another|That photo could not|This test is locked|This test is not open yet|Please fill in every|A parent or guardian|Invalid phone/i.test(m) ? m : 'Something went wrong. Please try again.'; };
+const friendly = e => { const m = (e && e.message) || ''; return /already taken this test|not available|no questions|Students only|Too many messages|already registered to another|That photo could not|This test is locked|This test is not open yet|Please fill in every|A parent or guardian|Invalid phone|once a month/i.test(m) ? m : 'Something went wrong. Please try again.'; };
 
 let showPw = false;
 let me = null, view = '', F = {mode: 'login'}, N = null, busy = false, T = null, D = {}, timer = null;
@@ -335,6 +335,7 @@ LOAD.profile = async () => {
   try { const r = await sb.rpc('my_photo'); D.photo = r.data || null; } catch (e) { D.photo = null; }
   Object.assign(F, {p_first: me.first_name, p_last: me.last_name, p_gender: me.gender, p_age: me.age_group, p_province: me.province, p_zone: me.zone, p_phone: me.phone, p_parish: me.parish || '', p_guardian: me.guardian_name || ''});
 };
+const ageLock = () => { if (!me.age_changed_at || !/^(student|tutor)$/.test(me.role)) return ''; const d = new Date(new Date(me.age_changed_at).getTime() + 30 * 864e5); return d > new Date() ? d.toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}) : ''; };
 V.profile = () => {
   const stu = me.role === 'student', fld = (k, l, t) => '<label>' + l + ' *</label><input data-k="' + k + '" ' + (t ? 'type="' + t + '" ' : '') + 'maxlength="120" value="' + esc(F[k]) + '">';
   const sel = (k, l, o, rr) => '<label>' + l + ' *</label><select data-k="' + k + '"' + (rr ? ' data-rr="1"' : '') + '>' + o.map(x => '<option' + (x === F[k] ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>';
@@ -343,6 +344,7 @@ V.profile = () => {
     fld('p_first', 'First name') + fld('p_last', 'Last name') + sel('p_gender', 'Gender', ['Male', 'Female']) +
     sel('p_age', stu ? 'Age group' : 'Age group you teach', AG, true) +
     (stu ? '<div class="mu">Your age group decides which tests you can see. If you change it, you will see the tests of your new age group, and tests you already took stay in your results.</div>' : '') +
+    (ageLock() ? '<div class="mu"><b>Note:</b> you can change your age group only once a month. You changed it recently, so the next change is possible after ' + ageLock() + '.</div>' : (me.role === 'student' || me.role === 'tutor' ? '<div class="mu"><b>Note:</b> after you change your age group you cannot change it again for a month.</div>' : '')) +
     (stu && F.p_age === '4-5' ? fld('p_guardian', 'Parent / guardian full name') : '') +
     fld('p_province', 'Province') + fld('p_zone', 'Zone') + (stu ? '' : fld('p_parish', 'Parish')) + fld('p_phone', 'Phone number', 'tel') +
     noteH() + '<div style="margin-top:12px"><button class="btn" data-a="saveprofile"' + (busy ? ' disabled' : '') + '>Save changes</button></div></div>';
