@@ -37,37 +37,54 @@ details.priv{margin:12px 0;font-size:14px;color:var(--mu)}
 .credit{margin:8px 0 20px;font-weight:600}.credit a{color:inherit}
 .ph{width:90px;height:120px;border:1px solid var(--bd,#ccc);border-radius:8px;overflow:hidden;background:#f1f1f1;display:flex;align-items:center;justify-content:center;flex:none}.ph img{width:100%;height:100%;object-fit:cover}.phn{font-size:12px;color:#777;text-align:center;padding:4px}
 
-/* ---------- community chat (fixed colours so text stays readable in light and dark mode) ---------- */
-.chat{border:1px solid #b9c4be;border-radius:12px;overflow:hidden;background:#efeae2;color:#111;margin-bottom:12px}
-.chead{background:#0b6b4f;color:#fff;display:flex;gap:10px;align-items:center;padding:8px 10px}
+/* ---------- private message trails ---------- */
+.trail{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.tb{max-width:92%;padding:7px 10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg)}
+.tb.tm{align-self:flex-end;background:var(--ac2)}.tb.tt{align-self:flex-start}
+.tw{font-size:12px;color:var(--mu);margin-bottom:2px}
+
+/* ---------- community chat: dark ash theme (fixed colours, same in light and dark mode) ---------- */
+.chat{--a1:#19e3c1;--a2:#7c5cff;border-radius:16px;overflow:hidden;background:#15171c;color:#fff;margin-bottom:12px;border:1px solid #2c303a;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.chat.t-adults,.cgroup.t-adults{--a1:#ffb347;--a2:#ff5fa2}
+.chead{position:relative;background:linear-gradient(135deg,#262a33,#181b21);color:#fff;display:flex;gap:10px;align-items:center;padding:10px 12px}
+.chead:after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--a1),var(--a2),var(--a1));background-size:200% 100%;animation:aur 6s linear infinite}
+@keyframes aur{to{background-position:200% 0}}
 .cback{border:0;background:none;color:#fff;font-size:22px;cursor:pointer;padding:0 6px}
-.cav{width:40px;height:40px;border-radius:50%;background:#e3f3ed;display:flex;align-items:center;justify-content:center;font-size:22px;flex:none}.cav.big{width:48px;height:48px;font-size:26px}
-.ctitle{font-weight:700;font-size:16px}.csub{font-size:12px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cleave{border:1px solid rgba(255,255,255,.7);background:none;color:#fff;border-radius:8px;padding:5px 9px;font:inherit;font-size:12px;cursor:pointer}
-.cmsgs{height:min(62vh,520px);overflow-y:auto;padding:10px 10px 6px;background-color:#efeae2;background-image:radial-gradient(rgba(0,0,0,.05) 1px,transparent 1px);background-size:18px 18px}
-.cday{text-align:center;margin:8px 0}.cday span{display:inline-block;background:#fff;color:#444;font-size:12px;padding:3px 10px;border-radius:8px;box-shadow:0 1px 1px rgba(0,0,0,.12)}
-.cm{display:flex;margin:2px 0}.cm.first{margin-top:8px}.cm.me{justify-content:flex-end}
-.cb{max-width:84%;min-width:84px;padding:5px 9px 3px;border-radius:10px;background:#fff;box-shadow:0 1px 1px rgba(0,0,0,.15);word-wrap:break-word;overflow-wrap:anywhere}
-.cm.me .cb{background:#d4e6fb}
-.chd{display:flex;gap:6px;align-items:baseline;margin-bottom:1px}
-.cn{border:0;background:none;padding:0;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;color:inherit;text-decoration:underline dotted}
-.crole{font-size:10.5px;font-weight:700;border:1px solid currentColor;border-radius:99px;padding:0 6px}
-.ct{font-size:15px;line-height:1.35;white-space:pre-wrap}
-.cmeta{display:flex;gap:10px;justify-content:flex-end;align-items:center;font-size:11px;color:#555;margin-top:1px}
-.cdel{border:0;background:none;color:#555;font:inherit;font-size:11px;cursor:pointer;text-decoration:underline;padding:0}
-.r-admin .cn,.r-admin .ct,.r-admin .crole{color:#a30015}
-.r-tutor .cn,.r-tutor .ct,.r-tutor .crole{color:#0a5c25}
-.r-student .cn,.r-student .ct{color:#111}
-.cwarn{background:#fff3cd;color:#5c3b00;font-size:13px;padding:6px 10px;border-top:1px solid #e6cf85}
-.ccomp{display:flex;gap:8px;padding:8px;background:#f0f2f5}
-.ccomp input{flex:1;border:1px solid #c9ced3;border-radius:22px;padding:10px 14px;background:#fff;color:#111;font-size:16px}
-.csend{border:0;border-radius:50%;width:44px;height:44px;background:#0b6b4f;color:#fff;font-size:18px;cursor:pointer;flex:none}
+.cav{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,var(--a1),var(--a2));display:flex;align-items:center;justify-content:center;font-size:22px;flex:none;box-shadow:0 0 14px color-mix(in srgb,var(--a1) 55%,transparent)}.cav.big{width:50px;height:50px;font-size:26px}
+.ctitle{font-weight:800;font-size:17px;letter-spacing:.3px;color:#fff}.csub{font-size:12px;color:#d7dbe3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cleave{border:1px solid #6b7080;background:none;color:#fff;border-radius:8px;padding:5px 9px;font:inherit;font-size:12px;cursor:pointer}
+.cmsgs{height:min(62vh,520px);overflow-y:auto;padding:12px 10px 8px;background-color:#15171c;background-image:radial-gradient(circle at 15% 10%,rgba(124,92,255,.13),transparent 40%),radial-gradient(circle at 90% 85%,rgba(25,227,193,.10),transparent 42%),radial-gradient(rgba(255,255,255,.06) 1px,transparent 1px);background-size:auto,auto,20px 20px;scrollbar-width:thin;scrollbar-color:#3a3f4b #15171c}
+.t-adults .cmsgs{background-image:radial-gradient(circle at 15% 10%,rgba(255,95,162,.12),transparent 40%),radial-gradient(circle at 90% 85%,rgba(255,179,71,.10),transparent 42%),radial-gradient(rgba(255,255,255,.06) 1px,transparent 1px)}
+.cday{text-align:center;margin:10px 0}.cday span{display:inline-block;background:rgba(255,255,255,.1);color:#fff;font-size:12px;padding:3px 12px;border-radius:99px;border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(4px)}
+.cm{display:flex;gap:7px;margin:3px 0;align-items:flex-end;animation:pop .22s ease-out}.cm.first{margin-top:10px}.cm.me{justify-content:flex-end}
+@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+.cavs{width:30px;height:30px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;background:linear-gradient(135deg,hsl(var(--h) 70% 45%),hsl(calc(var(--h) + 50) 70% 35%));border:1px solid rgba(255,255,255,.25)}.cavs.sp{visibility:hidden}
+.cb{max-width:80%;min-width:90px;padding:6px 10px 4px;border-radius:14px 14px 14px 4px;background:#262a33;color:#fff;border:1px solid #343945;border-left:4px solid #4a4f5c;word-wrap:break-word;overflow-wrap:anywhere}
+.cm.me .cb{border-radius:14px 14px 4px 14px;background:linear-gradient(135deg,#2b3560,#40306a);border-color:#4b4f86;border-left-width:1px}
+.r-admin .cb{border-left-color:#ff4d6a}.r-tutor .cb{border-left-color:#3ddc84}
+.cm.me.r-admin .cb{border-right:4px solid #ff4d6a}.cm.me.r-tutor .cb{border-right:4px solid #3ddc84}
+.chd{display:flex;gap:6px;align-items:center;margin-bottom:1px}
+.cn{border:0;background:none;padding:0;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;color:#fff;text-decoration:underline dotted rgba(255,255,255,.55)}
+.crole{font-size:10.5px;font-weight:800;color:#fff;border-radius:99px;padding:1px 8px;letter-spacing:.3px}
+.r-admin .crole{background:#c0143c}.r-tutor .crole{background:#16803c}
+.ct{font-size:15px;line-height:1.38;white-space:pre-wrap;color:#fff}
+.cmeta{display:flex;gap:10px;justify-content:flex-end;align-items:center;font-size:11px;color:#d7dbe3;margin-top:1px}
+.cdel{border:0;background:none;color:#e6e9f0;font:inherit;font-size:11px;cursor:pointer;text-decoration:underline;padding:0}
+.cwarn{background:#4a3a10;color:#fff;font-size:13px;padding:7px 12px;border-top:1px solid #7a6420}
+.cedit{display:flex;justify-content:space-between;align-items:center;background:#2b3560;color:#fff;font-size:13px;padding:6px 12px;border-top:1px solid #4b4f86}.cedit button{border:0;background:none;color:#fff;text-decoration:underline;cursor:pointer;font:inherit}
+.cedit[hidden],.cwarn[hidden]{display:none}
+.ccomp{display:flex;gap:8px;padding:10px;background:#1d2027;border-top:1px solid #2c303a}
+.ccomp input{flex:1;border:1px solid #3a3f4b;border-radius:24px;padding:11px 16px;background:#2a2e38;color:#fff;font-size:16px;outline:none}
+.ccomp input::placeholder{color:#b4b9c6}.ccomp input:focus{border-color:var(--a1);box-shadow:0 0 0 3px color-mix(in srgb,var(--a1) 25%,transparent)}
+.csend{border:0;border-radius:50%;width:46px;height:46px;background:linear-gradient(135deg,var(--a1),var(--a2));color:#fff;font-size:19px;cursor:pointer;flex:none;box-shadow:0 0 16px color-mix(in srgb,var(--a2) 55%,transparent)}
+.cgroup{background:linear-gradient(135deg,#262a33,#15171c);color:#fff;border:1px solid #343945;border-left:5px solid var(--a1);--a1:#19e3c1;--a2:#7c5cff}
+.cgroup .mu,.cgroup h3{color:#fff}
 .newn{border-color:var(--ac)}
-.cmodal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.cmcard{background:#fff;color:#111;border-radius:14px;padding:16px;width:min(340px,100%);position:relative;text-align:center}
-.cmx{position:absolute;right:8px;top:4px;border:0;background:none;font-size:28px;cursor:pointer;color:#333}
-.cmph{width:210px;height:280px;margin:6px auto 10px;border-radius:10px;overflow:hidden;background:#e6ebe8}
+.cmodal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.cmcard{background:#1d2027;color:#fff;border:1px solid #343945;border-radius:16px;padding:16px;width:min(340px,100%);position:relative;text-align:center;box-shadow:0 0 40px rgba(124,92,255,.3)}
+.cmx{position:absolute;right:8px;top:4px;border:0;background:none;font-size:28px;cursor:pointer;color:#fff}
+.cmph{width:210px;height:280px;margin:6px auto 10px;border-radius:12px;overflow:hidden;background:#2a2e38;border:2px solid #4b4f86}
 .cmph canvas{width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none}
 .cmodal.cover canvas{visibility:hidden}
-.cmname{font-size:18px;margin:4px 0}.cmrow{font-size:15px}.cmnote{margin-top:8px;font-size:12px;color:#555}
+.cmname{font-size:18px;margin:4px 0;color:#fff}.cmrow{font-size:15px;color:#fff}.cmnote{margin-top:8px;font-size:12px;color:#d7dbe3}
 @media print{.cmodal{display:none!important}}

@@ -149,10 +149,10 @@ async function loadMe() {
 
 /* ---------- navigation ---------- */
 function tabs() {
-  const u = window.CHAT ? window.CHAT.unread() : 0, ch = [['chat', 'Chat'], ['inbox', 'Inbox' + (u ? ' (' + u + ')' : '')]];
+  const u = window.CHAT ? window.CHAT.unread() : 0, adm = me.role === 'super' || me.role === 'coadmin', ch = adm ? [['chat', 'Chat']] : [['chat', 'Chat'], ['inbox', 'Inbox' + (u ? ' (' + u + ')' : '')]];
   if (me.role === 'student') return [['tests', 'Tests'], ['results', 'My results']].concat(ch, [['profile', 'My profile'], ['contact', 'Contact admin']]);
   const t = window.STAFF ? window.STAFF.tabs(me.role) : [], ad = (me.role === 'super' || me.role === 'coadmin') ? [['notice', 'Send notice'], ['moderation', 'Chat moderation']] : [];
-  return me.role === 'super' ? t.concat(ch, ad, [['profile', 'My profile']]) : t.concat(ch, ad, [['profile', 'My profile'], ['contact', 'Contact admin']]);
+  return me.role === 'super' ? t.concat(ch, ad, [['profile', 'My profile']]) : t.concat(ch, ad, [['profile', 'My profile']]);
 }
 async function go(v) { view = v; N = null; busy = true; R(); try { if (LOAD[v]) await LOAD[v](); } catch (e) { N = {k: 'err', s: 'Could not load. Please try again.'}; } busy = false; R(); }
 function enter() { if (window.CHAT) window.CHAT.start(); return go(me.role === 'student' ? 'tests' : tabs()[0][0]); }
@@ -403,7 +403,7 @@ V.contact = () => '<div class="card"><h2>Contact the admin</h2><div class="mu">Y
 ACT.send = async () => {
   if (!(F.c_subject || '').trim() || !(F.c_body || '').trim()) { N = {k: 'err', s: 'Please fill in both the subject and the message.'}; return R(); }
   const {error} = await sb.from('messages').insert({subject: F.c_subject.trim(), body: F.c_body.trim()});
-  if (error) N = {k: 'err', s: friendly(error)}; else { N = {k: 'ok', s: 'Message sent. Thank you.'}; F.c_subject = ''; F.c_body = ''; }
+  if (error) N = {k: 'err', s: friendly(error)}; else { N = {k: 'ok', s: 'Message sent. Thank you. The admin’s reply will appear in your Inbox.'}; F.c_subject = ''; F.c_body = ''; }
   R();
 };
 

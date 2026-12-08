@@ -11,7 +11,7 @@
   const TN = t => t.title === 'Practice' ? 'Practice – ' + (t.title_other || '') : t.title;
   const ok = s => { S.msg = {k: 'ok', s: s}; }, bad = s => { S.msg = {k: 'err', s: s}; };
   const note = () => S.msg ? '<div class="' + (S.msg.k === 'ok' ? 'ok2' : 'err') + '">' + esc(S.msg.s) + '</div>' : '';
-  const SAFE = /^(Not enough|Choose at least|Allowed time|Students have already|Unpublish|There can only|Only the Super|No pending|Not allowed|No attempt|Person not found|Invalid number|The Super Admin account|Test not found|Question not found|Not enough questions would|cannot be moved to another title|Use Convert|This test is not under Practice|Choose ZEAL|Test not found)/;
+  const SAFE = /^(Not enough|Choose at least|Allowed time|Students have already|Unpublish|There can only|Only the Super|No pending|Not allowed|No attempt|Person not found|Invalid number|The Super Admin account|Test not found|Question not found|Not enough questions would|cannot be moved to another title|Use Convert|This test is not under Practice|Choose ZEAL|Write a message)/;
   const fe = e => {
     if (e && e.code === '23503') return 'This test already has student results, so it cannot be deleted.';
     const m = (e && e.message) || ''; return SAFE.test(m) ? m : 'Something went wrong. Please try again.';
@@ -451,15 +451,22 @@
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
 
-  /* ================= messages (admin) ================= */
-  load.msgs = async () => {
-    const r = await sb.from('messages').select('id,subject,body,created_at,profiles(first_name,last_name,email,phone,role)').order('created_at', {ascending: false}).limit(100);
-    S.msgs = r.data || [];
-  };
+  /* ================= messages (admin): private trails; the admin can only answer people who wrote in ================= */
+  load.msgs = async () => { const r = await sb.rpc('msg_admin_threads'); S.msgs = r.data || []; };
   views.msgs = () => {
-    let h = '<div class="card"><h2>Messages</h2><div class="mu">Latest 100 messages from students and tutors.</div></div>';
+    let h = '<div class="card"><h2>Messages</h2><div class="mu">Messages from students and tutors. You can only answer people who wrote to you. Your answer appears to them as <b>' + (me.role === 'super' ? 'Super Admin' : 'Co-Admin') + '</b>, never with your name. Each trail is private between the sender and the admins.</div>' + note() + '</div>';
     if (!S.msgs.length) return h + '<div class="card mu">No messages.</div>';
-    return h + S.msgs.map(m => { const p = m.profiles || {}; return '<div class="card"><h3>' + esc(m.subject) + '</h3><div class="mu">' + esc((p.first_name || '') + ' ' + (p.last_name || '')) + ' · ' + esc(p.role || '') + ' · ' + esc(p.phone || '') + ' · ' + esc(p.email || '') + ' · ' + dt(m.created_at) + '</div><p style="white-space:pre-wrap">' + esc(m.body) + '</p></div>'; }).join('');
+    return h + S.msgs.map(m => '<div class="card"><div class="row sp"><h3>' + esc(m.subject) + '</h3>' + (m.needs_reply ? '<span class="pill">Needs reply</span>' : '<span class="mu">Answered</span>') + '</div>' +
+      '<div class="mu">' + esc(m.name) + ' · ' + esc(m.role || '') + ' · ' + esc(m.phone || '') + ' · ' + esc(m.email || '') + ' · ' + fdt(m.created_at) + '</div>' +
+      '<div class="trail">' + m.posts.map(p => '<div class="tb ' + (p.mine ? 'tm' : 'tt') + '"><div class="tw">' + esc(p.who) + ' · ' + fdt(p.at) + '</div><div style="white-space:pre-wrap">' + esc(p.body) + '</div></div>').join('') + '</div>' +
+      '<textarea data-k="rp_' + esc(m.id) + '" rows="2" maxlength="2000" placeholder="Reply to ' + esc(String(m.name).split(' ')[0]) + '…">' + esc(F['rp_' + m.id] || '') + '</textarea>' +
+      '<div style="margin-top:6px"><button class="btn" data-a="mreply" data-v="' + esc(m.id) + '">Send reply</button></div></div>').join('');
+  };
+  acts.mreply = async d => {
+    const t = (F['rp_' + d.v] || '').trim(); if (!t) { bad('Write a reply first.'); return R(); }
+    const r = await sb.rpc('msg_reply', {p_message: d.v, p_body: t});
+    if (r.error) bad(fe(r.error)); else { ok('Reply sent.'); delete F['rp_' + d.v]; const x = await sb.rpc('msg_admin_threads'); S.msgs = x.data || []; }
+    R();
   };
 
   /* ================= reset a score (Super Admin only) ================= */

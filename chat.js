@@ -8,16 +8,17 @@
   const AUDS = {all: 'All users', teen: 'Ages 4–19', adult: 'YAYA and Adult'};
   const ROLE = {admin: 'Admin', tutor: 'Tutor', student: ''};
   const C = {st: null, room: null, msgs: [], last: 0, joined: false, unread: 0, n: 0, polling: false, sending: false, warn: '',
-    notices: [], sent: [], flags: [], muted: [], cf: null, msg: null, sure: null, focus: false};
+    notices: [], threads: [], sent: [], flags: [], muted: [], cf: null, msg: null, sure: null, focus: false, editing: 0};
   const $c = s => document.querySelector(s);
   const isAd = () => me && (me.role === 'super' || me.role === 'coadmin');
-  const ce = e => { const m = (e && e.message) || ''; return /^(Invalid word|Not allowed|Choose who|Write a message|Join the group)/.test(m) ? m : 'Something went wrong. Please try again.'; };
+  const ce = e => { const m = (e && e.message) || ''; return /^(Invalid word|Not allowed|Choose who|Write a message|Join the group|Too many messages)/.test(m) ? m : 'Something went wrong. Please try again.'; };
   const hm = x => new Date(x).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
   const dl = x => {
     const d = new Date(x), t = new Date(), y = new Date(Date.now() - 864e5), s = z => z.toDateString();
     return s(d) === s(t) ? 'Today' : s(d) === s(y) ? 'Yesterday' : d.toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'});
   };
   const dtm = x => new Date(x).toLocaleString('en-GB', {day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'});
+  const hue = n => { let x = 0; for (const c of String(n)) x = (x * 31 + c.charCodeAt(0)) % 360; return x; };
   const msgNote = () => C.msg ? '<div class="' + (C.msg.k === 'ok' ? 'ok2' : 'err') + '">' + esc(C.msg.s) + '</div>' : '';
   const ok = s => { C.msg = {k: 'ok', s: s}; }, bad = s => { C.msg = {k: 'err', s: s}; };
 
@@ -41,9 +42,9 @@
       if (day !== prevDay) { h += '<div class="cday"><span>' + esc(day) + '</span></div>'; prevDay = day; prevU = ''; }
       const first = m.user_id !== prevU || t - prevT > 5 * 60000; prevU = m.user_id; prevT = t;
       const del = mine || isAd();
-      h += '<div class="cm r-' + m.role + (mine ? ' me' : '') + (first ? ' first' : '') + '"><div class="cb">' +
+      h += '<div class="cm r-' + m.role + (mine ? ' me' : '') + (first ? ' first' : '') + '">' + (mine ? '' : first ? '<div class="cavs" style="--h:' + hue(m.name) + '">' + esc(m.name.charAt(0).toUpperCase()) + '</div>' : '<div class="cavs sp"></div>') + '<div class="cb">' +
         (first ? '<div class="chd"><button class="cn" data-a="cprof" data-v="' + esc(m.user_id) + '">' + esc(m.name) + '</button>' + (ROLE[m.role] ? '<span class="crole">' + ROLE[m.role] + '</span>' : '') + '</div>' : '') +
-        '<div class="ct">' + esc(m.body) + '</div><div class="cmeta">' + (del ? '<button class="cdel" data-a="cdel" data-v="' + m.id + '">' + (C.sure === m.id ? 'Tap again to delete' : 'Delete') + '</button>' : '') + '<span>' + hm(m.created_at) + '</span></div></div></div>';
+        '<div class="ct">' + esc(m.body) + '</div><div class="cmeta">' + (mine ? '<button class="cdel" data-a="cedit" data-v="' + m.id + '">Edit</button>' : '') + (del ? '<button class="cdel" data-a="cdel" data-v="' + m.id + '">' + (C.sure === m.id ? 'Tap again to delete' : 'Delete') + '</button>' : '') + '<span>' + (m.edited_at ? 'edited · ' : '') + hm(m.created_at) + '</span></div></div></div>';
     });
     return h || '<div class="cday"><span>No messages yet. Say hello! 👋</span></div>';
   }
@@ -56,9 +57,9 @@
     if (!C.room || !C.joined || C.polling) return; C.polling = true;
     try {
       C.n++;
-      if (C.n % 18 === 0) {   // now and then reload the latest messages so deleted ones disappear
+      if (C.n % 12 === 0) {   // now and then reload the latest messages so deleted ones disappear
         const r = await sb.rpc('chat_fetch', {p_room: C.room, p_after: 0});
-        if (!r.error && r.data) { const a = C.msgs.map(m => m.id).join(), b = r.data.map(m => m.id).join(); if (a !== b) { C.msgs = r.data; C.last = C.msgs.length ? C.msgs[C.msgs.length - 1].id : 0; draw(false); } }
+        if (!r.error && r.data) { const sg = m => m.id + ':' + (m.edited_at || ''), a = C.msgs.map(sg).join(), b = r.data.map(sg).join(); if (a !== b) { C.msgs = r.data; C.last = C.msgs.length ? C.msgs[C.msgs.length - 1].id : 0; draw(false); } }
         return;
       }
       const r = await sb.rpc('chat_fetch', {p_room: C.room, p_after: C.last});
@@ -85,11 +86,11 @@
         '<label class="chk"><input type="checkbox" data-k="c_agree"' + (F.c_agree ? ' checked' : '') + '><span>I understand and I want to join' + (me.age_group === '4-5' ? ' (my parent or guardian agrees)' : '') + '. *</span></label>' +
         '<div style="margin-top:10px"><button class="btn" data-a="cjoin">Join ' + r.name + '</button></div>' + msgNote() + '</div>';
     }
-    return '<div class="chat"><div class="chead"><button class="cback" data-a="cback" aria-label="Back">←</button><div class="cav">' + r.icon + '</div>' +
+    return '<div class="chat t-' + k + '"><div class="chead"><button class="cback" data-a="cback" aria-label="Back">←</button><div class="cav">' + r.icon + '</div>' +
       '<div style="flex:1;min-width:0"><div class="ctitle">' + r.name + '</div><div class="csub">' + (info.members || 0) + ' member' + (info.members === 1 ? '' : 's') + ' · tap a name to see who it is</div></div>' +
       '<button class="cleave" data-a="cleave">' + (F.c_leave ? 'Tap again to leave' : 'Leave') + '</button></div>' +
-      '<div class="cmsgs" id="cmsgs">' + bubbles() + '</div>' + warnH() +
-      '<div class="ccomp"><input id="cin" data-k="c_text" maxlength="500" autocomplete="off" placeholder="Type a message" value="' + esc(F.c_text || '') + '"><button class="csend" data-a="csend" aria-label="Send">➤</button></div></div>' + msgNote();
+      '<div class="cmsgs" id="cmsgs">' + bubbles() + '</div>' + warnH() + '<div class="cedit" id="cedit"' + (C.editing ? '' : ' hidden') + '>✏️ Editing your message <button data-a="ceditx">Cancel</button></div>' +
+      '<div class="ccomp"><input id="cin" data-k="c_text" maxlength="500" autocomplete="off" placeholder="Type a message" value="' + esc(F.c_text || '') + '"><button class="csend" data-a="csend" aria-label="Send">' + (C.editing ? '✔' : '➤') + '</button></div></div>' + msgNote();
   }
   const views = {};
   views.chat = () => {
@@ -102,7 +103,7 @@
     if (!rooms.length) h += '<div class="card mu">No chat group is available for your account.</div>';
     rooms.forEach(x => {
       const r = RM[x.room];
-      h += '<div class="card"><div class="row sp"><div class="row" style="flex-wrap:nowrap"><div class="cav big">' + r.icon + '</div><div><h3>' + r.name + '</h3><div class="mu">' + r.sub + ' · ' + x.members + ' member' + (x.members === 1 ? '' : 's') + (x.joined ? ' · you are in' : '') + '</div></div></div>' +
+      h += '<div class="card cgroup t-' + x.room + '"><div class="row sp"><div class="row" style="flex-wrap:nowrap"><div class="cav big">' + r.icon + '</div><div><h3>' + r.name + '</h3><div class="mu">' + r.sub + ' · ' + x.members + ' member' + (x.members === 1 ? '' : 's') + (x.joined ? ' · you are in' : '') + '</div></div></div>' +
         '<button class="btn" data-a="copen" data-v="' + x.room + '">' + (x.joined ? 'Open' : 'Join') + '</button></div></div>';
     });
     return h + msgNote();
@@ -112,12 +113,12 @@
 
   const acts = {};
   acts.copen = async d => {
-    C.room = d.v; C.msg = null; C.warn = ''; C.focus = false; C.n = 0; F.c_agree = false; F.c_leave = false;
+    C.room = d.v; C.msg = null; C.warn = ''; C.focus = false; C.n = 0; C.editing = 0; F.c_text = ''; F.c_agree = false; F.c_leave = false;
     const r = roomInfo(d.v); C.joined = !!(r && r.joined);
     if (C.joined) { try { await loadMsgs(); } catch (e) { C.msgs = []; } }
     R();
   };
-  acts.cback = async () => { C.room = null; C.msg = null; await status(); R(); };
+  acts.cback = async () => { C.room = null; C.editing = 0; C.msg = null; await status(); R(); };
   acts.cjoin = async () => {
     if (!F.c_agree) { bad('Please tick the box to join.'); return R(); }
     const r = await sb.rpc('chat_join', {p_room: C.room}); if (r.error) { bad(ce(r.error)); return R(); }
@@ -129,24 +130,43 @@
     C.room = null; C.joined = false; C.msgs = []; await status(); ok('You have left the group. You can join again any time.'); R();
   };
   function warn(s) { C.warn = s; const w = $c('#cwarn'); if (w) { w.textContent = s; w.hidden = !s; } }
+  function after(r) {
+    const s = r.data && r.data.s;
+    if (s === 'blocked') warn(r.data.muted ? 'Your message was not sent because it has words that are not allowed. You have been muted for 24 hours.'
+      : 'Your message was not saved because it has words that are not allowed. Please keep the chat kind and respectful. (' + r.data.left + ' warning' + (r.data.left === 1 ? '' : 's') + ' left before a 24-hour mute.)');
+    else if (s === 'muted') warn('You are muted and cannot send messages until ' + dtm(r.data.until) + '.');
+    else if (s === 'slow') warn('You are sending too fast. Please wait a moment.');
+  }
+  function endEdit() { C.editing = 0; const b = $c('#cedit'); if (b) b.hidden = true; const sb2 = $c('.csend'); if (sb2) sb2.textContent = '➤'; }
+  acts.cedit = d => {
+    const m = C.msgs.find(x => x.id === +d.v); if (!m) return;
+    C.editing = m.id; F.c_text = m.body; C.focus = true; const i = $c('#cin'); if (i) { i.value = m.body; i.focus(); }
+    const b = $c('#cedit'); if (b) b.hidden = false; const sb2 = $c('.csend'); if (sb2) sb2.textContent = '✔'; warn('');
+  };
+  acts.ceditx = () => { F.c_text = ''; const i = $c('#cin'); if (i) i.value = ''; endEdit(); warn(''); };
   acts.csend = async () => {
     const t = (F.c_text || '').trim(); if (!t || C.sending || !C.room) return; C.sending = true; C.focus = true;
     try {
+      if (C.editing) {
+        const id = C.editing, r = await sb.rpc('chat_edit_msg', {p_id: id, p_body: t});
+        if (r.error) { warn('Could not save your change. Please try again.'); return; }
+        if (r.data && r.data.s === 'ok') {
+          const m = C.msgs.find(x => x.id === id); if (m && m.body !== t) { m.body = t; m.edited_at = r.data.edited_at || new Date().toISOString(); }
+          F.c_text = ''; const i = $c('#cin'); if (i) i.value = ''; endEdit(); warn(''); draw(false);
+        } else after(r);
+        return;
+      }
       const r = await sb.rpc('chat_send', {p_room: C.room, p_body: t});
       if (r.error) { warn('Could not send. Please try again.'); return; }
-      const s = r.data && r.data.s;
-      if (s === 'ok') { F.c_text = ''; const i = $c('#cin'); if (i) { i.value = ''; i.focus(); } warn(''); await poll(true); }
-      else if (s === 'blocked') warn(r.data.muted ? 'Your message was not sent because it has words that are not allowed. You have been muted for 24 hours.'
-        : 'Your message was not sent because it has words that are not allowed. Please keep the chat kind and respectful. (' + r.data.left + ' warning' + (r.data.left === 1 ? '' : 's') + ' left before a 24-hour mute.)');
-      else if (s === 'muted') warn('You are muted and cannot send messages until ' + dtm(r.data.until) + '.');
-      else if (s === 'slow') warn('You are sending too fast. Please wait a moment.');
+      if (r.data && r.data.s === 'ok') { F.c_text = ''; const i = $c('#cin'); if (i) { i.value = ''; i.focus(); } warn(''); await poll(true); }
+      else after(r);
     } finally { C.sending = false; }
   };
   acts.cdel = async d => {
     const id = +d.v; if (C.sure !== id) { C.sure = id; return draw(false); }
     C.sure = null; const r = await sb.rpc('chat_delete_msg', {p_id: id});
     if (r.error) return warn('Could not delete. Please try again.');
-    C.msgs = C.msgs.filter(m => m.id !== id); draw(false);
+    C.msgs = C.msgs.filter(m => m.id !== id); if (C.editing === id) acts.ceditx(); draw(false);
   };
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && e.target && e.target.id === 'cin') { e.preventDefault(); acts.csend(); } });
   document.addEventListener('focusin', e => { if (e.target && e.target.id === 'cin') C.focus = true; });
@@ -186,13 +206,27 @@
   acts.cmclose = () => closeCard();
   document.addEventListener('click', e => { if (e.target && e.target.id === 'cmodal') closeCard(); });
 
-  /* ---------- inbox (receive only) ---------- */
-  views.inbox = () => '<div class="card"><h2>Inbox</h2><div class="mu">Messages from the church admins appear here. You can read them but cannot reply. Chatting happens only in the group chat.</div></div>' +
-    (C.notices.length ? C.notices.map(n => '<div class="card' + (n.is_new ? ' newn' : '') + '"><div class="row sp"><h3>' + esc(n.title || 'Message from the admin') + '</h3>' + (n.is_new ? '<span class="pill">New</span>' : '') + '</div>' +
-      '<div style="white-space:pre-wrap;margin:6px 0">' + esc(n.body) + '</div><div class="mu">' + esc(dtm(n.created_at)) + '</div></div>').join('') : '<div class="card mu">Your inbox is empty.</div>');
+  /* ---------- inbox: notices from the admins + your private trails with the admin team ---------- */
+  const trailH = t => '<div class="trail">' + t.posts.map(p => '<div class="tb ' + (p.mine ? 'tm' : 'tt') + '"><div class="tw">' + esc(p.who) + ' · ' + esc(dtm(p.at)) + '</div><div style="white-space:pre-wrap">' + esc(p.body) + '</div></div>').join('') + '</div>';
+  views.inbox = () => {
+    let h = '<div class="card"><h2>Inbox</h2><div class="mu">Messages from the church admins appear here. If you wrote to the admin through <b>Contact admin</b>, the answer and your private trail are shown below, and you can reply. Chatting with friends happens only in the group chat.</div>' + msgNote() + '</div>';
+    if (C.threads.length) h += '<h3 style="margin:14px 2px 6px">Your messages to the admin</h3>' + C.threads.map(t => '<div class="card' + (t.is_new ? ' newn' : '') + '"><div class="row sp"><h3>' + esc(t.subject) + '</h3>' + (t.is_new ? '<span class="pill">New reply</span>' : '') + '</div>' + trailH(t) +
+      '<textarea data-k="ir_' + esc(t.id) + '" rows="2" maxlength="2000" placeholder="Write a reply…">' + esc(F['ir_' + t.id] || '') + '</textarea><div style="margin-top:6px"><button class="btn" data-a="ireply" data-v="' + esc(t.id) + '">Send reply</button></div></div>').join('');
+    h += '<h3 style="margin:14px 2px 6px">Notices from the admins</h3>';
+    h += C.notices.length ? C.notices.map(n => '<div class="card' + (n.is_new ? ' newn' : '') + '"><div class="row sp"><h3>' + esc(n.title || 'Message from the admin') + '</h3>' + (n.is_new ? '<span class="pill">New</span>' : '') + '</div>' +
+      '<div style="white-space:pre-wrap;margin:6px 0">' + esc(n.body) + '</div><div class="mu">' + esc(dtm(n.created_at)) + '</div></div>').join('') : '<div class="card mu">No notices yet.</div>';
+    return h;
+  };
   load.inbox = async () => {
-    const r = await sb.rpc('notice_list'); C.notices = r.data || [];
-    if (C.notices.some(n => n.is_new)) { await sb.rpc('notice_mark_seen'); C.unread = 0; }
+    C.msg = null; const [a, b] = await Promise.all([sb.rpc('notice_list'), sb.rpc('msg_my_threads')]);
+    C.notices = a.data || []; C.threads = Array.isArray(b.data) ? b.data : [];
+    if (C.notices.some(n => n.is_new) || C.threads.some(t => t.is_new)) { await sb.rpc('notice_mark_seen'); C.unread = 0; }
+  };
+  acts.ireply = async d => {
+    const t = (F['ir_' + d.v] || '').trim(); if (!t) { bad('Write a reply first.'); return R(); }
+    const r = await sb.rpc('msg_reply', {p_message: d.v, p_body: t});
+    if (r.error) bad(/Too many/.test(r.error.message || '') ? 'Too many messages. Please try again later.' : ce(r.error)); else { ok('Reply sent.'); delete F['ir_' + d.v]; const x = await sb.rpc('msg_my_threads'); C.threads = Array.isArray(x.data) ? x.data : C.threads; }
+    R();
   };
 
   /* ---------- admin: send a notice to inboxes ---------- */
