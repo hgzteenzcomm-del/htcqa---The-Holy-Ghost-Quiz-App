@@ -36,3 +36,38 @@ details.priv{margin:12px 0;font-size:14px;color:var(--mu)}
 .brand{gap:12px;align-items:center}.brand img{border-radius:12px;flex:none}.authlogo{display:block;margin:4px auto 10px;width:96px;height:96px}
 .credit{margin:8px 0 20px;font-weight:600}.credit a{color:inherit}
 .ph{width:90px;height:120px;border:1px solid var(--bd,#ccc);border-radius:8px;overflow:hidden;background:#f1f1f1;display:flex;align-items:center;justify-content:center;flex:none}.ph img{width:100%;height:100%;object-fit:cover}.phn{font-size:12px;color:#777;text-align:center;padding:4px}
+
+/* ---------- community chat (fixed colours so text stays readable in light and dark mode) ---------- */
+.chat{border:1px solid #b9c4be;border-radius:12px;overflow:hidden;background:#efeae2;color:#111;margin-bottom:12px}
+.chead{background:#0b6b4f;color:#fff;display:flex;gap:10px;align-items:center;padding:8px 10px}
+.cback{border:0;background:none;color:#fff;font-size:22px;cursor:pointer;padding:0 6px}
+.cav{width:40px;height:40px;border-radius:50%;background:#e3f3ed;display:flex;align-items:center;justify-content:center;font-size:22px;flex:none}.cav.big{width:48px;height:48px;font-size:26px}
+.ctitle{font-weight:700;font-size:16px}.csub{font-size:12px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cleave{border:1px solid rgba(255,255,255,.7);background:none;color:#fff;border-radius:8px;padding:5px 9px;font:inherit;font-size:12px;cursor:pointer}
+.cmsgs{height:min(62vh,520px);overflow-y:auto;padding:10px 10px 6px;background-color:#efeae2;background-image:radial-gradient(rgba(0,0,0,.05) 1px,transparent 1px);background-size:18px 18px}
+.cday{text-align:center;margin:8px 0}.cday span{display:inline-block;background:#fff;color:#444;font-size:12px;padding:3px 10px;border-radius:8px;box-shadow:0 1px 1px rgba(0,0,0,.12)}
+.cm{display:flex;margin:2px 0}.cm.first{margin-top:8px}.cm.me{justify-content:flex-end}
+.cb{max-width:84%;min-width:84px;padding:5px 9px 3px;border-radius:10px;background:#fff;box-shadow:0 1px 1px rgba(0,0,0,.15);word-wrap:break-word;overflow-wrap:anywhere}
+.cm.me .cb{background:#d4e6fb}
+.chd{display:flex;gap:6px;align-items:baseline;margin-bottom:1px}
+.cn{border:0;background:none;padding:0;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;color:inherit;text-decoration:underline dotted}
+.crole{font-size:10.5px;font-weight:700;border:1px solid currentColor;border-radius:99px;padding:0 6px}
+.ct{font-size:15px;line-height:1.35;white-space:pre-wrap}
+.cmeta{display:flex;gap:10px;justify-content:flex-end;align-items:center;font-size:11px;color:#555;margin-top:1px}
+.cdel{border:0;background:none;color:#555;font:inherit;font-size:11px;cursor:pointer;text-decoration:underline;padding:0}
+.r-admin .cn,.r-admin .ct,.r-admin .crole{color:#a30015}
+.r-tutor .cn,.r-tutor .ct,.r-tutor .crole{color:#0a5c25}
+.r-student .cn,.r-student .ct{color:#111}
+.cwarn{background:#fff3cd;color:#5c3b00;font-size:13px;padding:6px 10px;border-top:1px solid #e6cf85}
+.ccomp{display:flex;gap:8px;padding:8px;background:#f0f2f5}
+.ccomp input{flex:1;border:1px solid #c9ced3;border-radius:22px;padding:10px 14px;background:#fff;color:#111;font-size:16px}
+.csend{border:0;border-radius:50%;width:44px;height:44px;background:#0b6b4f;color:#fff;font-size:18px;cursor:pointer;flex:none}
+.newn{border-color:var(--ac)}
+.cmodal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.cmcard{background:#fff;color:#111;border-radius:14px;padding:16px;width:min(340px,100%);position:relative;text-align:center}
+.cmx{position:absolute;right:8px;top:4px;border:0;background:none;font-size:28px;cursor:pointer;color:#333}
+.cmph{width:210px;height:280px;margin:6px auto 10px;border-radius:10px;overflow:hidden;background:#e6ebe8}
+.cmph canvas{width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none}
+.cmodal.cover canvas{visibility:hidden}
+.cmname{font-size:18px;margin:4px 0}.cmrow{font-size:15px}.cmnote{margin-top:8px;font-size:12px;color:#555}
+@media print{.cmodal{display:none!important}}

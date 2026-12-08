@@ -8,6 +8,7 @@ const RECOVERY = /type=recovery/.test(HASH), LINKERR = /error_code=|error=access
 const AG = ['4-5', '6-8', '9-12', '13-15', '16-19', 'YAYA', 'Adult'];
 const agl = a => /^\d/.test(a) ? 'Ages ' + a : a;   // label: "Ages 6-8", "YAYA", "Adult"
 const REM = 'htcqa_remember';
+const uname = p => p.first_name + ' ' + String(p.last_name || '').charAt(0).toUpperCase();   // chat/user name: first name + first letter of surname
 const RN = {student: 'Student', tutor: 'Tutor', coadmin: 'Co-admin', super: 'Super Admin'};
 
 /* "Remember me": saved login lives in localStorage; otherwise only until the tab closes */
@@ -34,13 +35,13 @@ const ACT = {}, V = {}, LOAD = {};
 
 /* ---------- forms ---------- */
 const FS = [['first_name', 'First name'], ['last_name', 'Last name'], ['gender', 'Gender', 's', opts(['Male', 'Female'])],
-  ['age_group', 'Age group', 's', opts(AG)], ['province', 'Province'], ['zone', 'Zone'], ['phone', 'Phone number', 'tel'],
+  ['age_group', 'Age group', 's', opts(AG)], ['province', 'Province'], ['zone', 'Zone'], ['parish', 'Parish (optional, shown to chat members)', 'text', null, 'opt'], ['phone', 'Phone number', 'tel'],
   ['email', 'Email address', 'email'], ['password', 'Password (at least 8 characters, with letters and numbers)', 'password'], ['password2', 'Confirm password', 'password']];
 const FT = [['apply_as', 'Applying as', 's', [['tutor', 'Tutor'], ['coadmin', 'Co-admin']]], ['first_name', 'First name'], ['last_name', 'Second name'],
   ['gender', 'Gender', 's', opts(['Male', 'Female'])], ['phone', 'Phone number', 'tel'], ['email', 'Email address', 'email'],
   ['age_group', 'Age group you teach', 's', opts(AG)], ['province', 'Province'], ['zone', 'Zone'], ['parish', 'Parish'],
   ['password', 'Password (at least 8 characters, with letters and numbers)', 'password'], ['password2', 'Confirm password', 'password']];
-const PRIV = '<details class="priv"><summary>Privacy note</summary><p>HTCQA collects your name, gender, age group, province, zone, phone number and email only to run church quizzes, show you your results and contact you about them. Only church administrators can see your details. We do not sell or share them. To correct or delete your details, use Contact admin after you log in.</p></details>';
+const PRIV = '<details class="priv"><summary>Privacy note</summary><p>HTCQA collects your name, gender, age group, province, zone, phone number and email only to run church quizzes, show you your results and contact you about them. Church administrators can see your details. Joining the community chat is optional; if you join, other members of your group can see your full name, passport photo (if you add one), province and parish, and nothing else. We do not sell or share them. To correct or delete your details, use Contact admin after you log in.</p></details>';
 
 function form(fs) {
   return fs.map(f => {
@@ -50,7 +51,7 @@ function form(fs) {
       ? '<select data-k="' + k + '"' + (k === 'age_group' && F.mode === 'stu' ? ' data-rr="1"' : '') + '><option value="">Select…</option>' + f[3].map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>'
       : '<input data-k="' + k + '" type="' + (f[2] || 'text') + '" value="' + esc(v) + '" maxlength="120" autocomplete="' + (k === 'password' ? (F.mode === 'login' ? 'current-password' : 'new-password') : k === 'password2' ? 'new-password' : k === 'email' ? 'username' : 'off') + '">';
     if (pw) i = '<div class="pwrow">' + i.replace('type="password"', 'type="' + (showPw ? 'text' : 'password') + '"') + '<button type="button" class="pwb" data-a="pw">' + (showPw ? 'Hide' : 'Show') + '</button></div>';
-    return '<label>' + f[1] + ' *</label>' + i;
+    return '<label>' + f[1] + (f[4] === 'opt' ? '' : ' *') + '</label>' + i;
   }).join('');
 }
 const fsStu = () => F.age_group === '4-5' ? FS.flatMap(f => f[0] === 'age_group' ? [f, ['guardian_name', 'Parent / guardian full name']] : [f]) : FS;
@@ -98,7 +99,7 @@ ACT.pw = () => { showPw = !showPw; document.querySelectorAll('input[data-k^="pas
 ACT.mode = d => { F = {mode: d.v}; N = null; R(); };
 ACT.signup = async () => {
   const stu = F.mode === 'stu', fs = stu ? fsStu() : FT; N = null;
-  if (fs.some(f => !String(F[f[0]] || '').trim())) return fail('All fields marked * are compulsory. Please complete every field.');
+  if (fs.some(f => f[4] !== 'opt' && !String(F[f[0]] || '').trim())) return fail('All fields marked * are compulsory. Please complete every field.');
   const ph = normPhone(F.phone), em = F.email.trim().toLowerCase();
   if (!ph) return fail('Enter a valid phone number.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return fail('Enter a valid email address.');
@@ -107,7 +108,7 @@ ACT.signup = async () => {
   if (stu && !F.consent) return fail('Please tick the consent box to continue.');
   const meta = {apply_as: stu ? 'student' : F.apply_as, first_name: F.first_name.trim(), last_name: F.last_name.trim(), gender: F.gender,
     age_group: F.age_group, province: F.province.trim(), zone: F.zone.trim(), phone: ph};
-  if (stu) { meta.consent = 'true'; if (F.age_group === '4-5') meta.guardian_name = F.guardian_name.trim(); } else meta.parish = F.parish.trim();
+  if (stu) { meta.consent = 'true'; meta.parish = (F.parish || '').trim(); if (F.age_group === '4-5') meta.guardian_name = F.guardian_name.trim(); } else meta.parish = F.parish.trim();
   busy = true; R();
   try { localStorage.setItem(REM, F.remember ? '1' : '0'); } catch (e) {}
   const {data, error} = await sb.auth.signUp({email: em, password: F.password, options: {data: meta}});
@@ -132,7 +133,7 @@ ACT.login = async () => {
   if (me) { N = null; return enter(); }
   R();
 };
-ACT.logout = async () => { clearInterval(timer); await sb.auth.signOut(); me = null; T = null; D = {}; F = {mode: 'login'}; N = null; R(); };
+ACT.logout = async () => { clearInterval(timer); if (window.CHAT) window.CHAT.reset(); await sb.auth.signOut(); me = null; T = null; D = {}; F = {mode: 'login'}; N = null; R(); };
 
 async function loadMe() {
   const {data: {session}} = await sb.auth.getSession();
@@ -148,16 +149,17 @@ async function loadMe() {
 
 /* ---------- navigation ---------- */
 function tabs() {
-  if (me.role === 'student') return [['tests', 'Tests'], ['results', 'My results'], ['profile', 'My profile'], ['contact', 'Contact admin']];
-  const t = window.STAFF ? window.STAFF.tabs(me.role) : [];
-  return me.role === 'super' ? t.concat([['profile', 'My profile']]) : t.concat([['profile', 'My profile'], ['contact', 'Contact admin']]);
+  const u = window.CHAT ? window.CHAT.unread() : 0, ch = [['chat', 'Chat'], ['inbox', 'Inbox' + (u ? ' (' + u + ')' : '')]];
+  if (me.role === 'student') return [['tests', 'Tests'], ['results', 'My results']].concat(ch, [['profile', 'My profile'], ['contact', 'Contact admin']]);
+  const t = window.STAFF ? window.STAFF.tabs(me.role) : [], ad = (me.role === 'super' || me.role === 'coadmin') ? [['notice', 'Send notice'], ['moderation', 'Chat moderation']] : [];
+  return me.role === 'super' ? t.concat(ch, ad, [['profile', 'My profile']]) : t.concat(ch, ad, [['profile', 'My profile'], ['contact', 'Contact admin']]);
 }
 async function go(v) { view = v; N = null; busy = true; R(); try { if (LOAD[v]) await LOAD[v](); } catch (e) { N = {k: 'err', s: 'Could not load. Please try again.'}; } busy = false; R(); }
-function enter() { return go(me.role === 'student' ? 'tests' : tabs()[0][0]); }
+function enter() { if (window.CHAT) window.CHAT.start(); return go(me.role === 'student' ? 'tests' : tabs()[0][0]); }
 ACT.tab = d => go(d.v);
 
 function R() {
-  $('#who').innerHTML = me ? esc(me.first_name) + ' · ' + RN[me.role] + ' <button class="btn sec" data-a="logout">Log out</button>' : '';
+  $('#who').innerHTML = me ? esc(uname(me)) + ' · ' + RN[me.role] + ' <button class="btn sec" data-a="logout">Log out</button>' : '';
   if (!me) { $('#nav').innerHTML = ''; $('#main').innerHTML = authH(); return; }
   $('#nav').innerHTML = tabs().map(x => '<button class="tab' + (x[0] === view ? ' on' : '') + '" data-a="tab" data-v="' + x[0] + '">' + esc(x[1]) + '</button>').join('');
   $('#main').innerHTML = busy ? '<div class="card mu">Loading…</div>' : (V[view] ? V[view]() : '');
@@ -339,14 +341,14 @@ const ageLock = () => { if (!me.age_changed_at || !/^(student|tutor)$/.test(me.r
 V.profile = () => {
   const stu = me.role === 'student', fld = (k, l, t) => '<label>' + l + ' *</label><input data-k="' + k + '" ' + (t ? 'type="' + t + '" ' : '') + 'maxlength="120" value="' + esc(F[k]) + '">';
   const sel = (k, l, o, rr) => '<label>' + l + ' *</label><select data-k="' + k + '"' + (rr ? ' data-rr="1"' : '') + '>' + o.map(x => '<option' + (x === F[k] ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>';
-  let h = '<div class="card"><h2>My profile</h2><div class="mu">' + esc(RN[me.role]) + ' · ' + esc(me.email) + ' (your email is your login and cannot be changed here; use Contact admin if it must change).</div>' +
+  let h = '<div class="card"><h2>My profile</h2><div class="mu">' + esc(RN[me.role]) + ' · chat name: <b>' + esc(uname(me)) + '</b> · ' + esc(me.email) + ' (your email is your login and cannot be changed here; use Contact admin if it must change).</div>' +
     '<div class="row" style="align-items:center;gap:14px;margin:12px 0"><div class="ph">' + (D.photo ? '<img src="' + D.photo + '" alt="Your photo">' : '<div class="phn">No photo</div>') + '</div><div style="flex:1;min-width:200px"><b>Passport photo</b><input type="file" data-pf="1" accept="image/jpeg,image/png,image/webp"><div class="mu">Optional. JPG or PNG, up to 5 MB (it is shrunk automatically). Use a clear, passport-style photo with the face centred. Only you and church administrators can see it, and it is printed on your result slip.</div>' + (D.photo ? '<button class="btn sec" data-a="rmphoto" style="margin-top:6px">Remove photo</button>' : '') + '</div></div>' +
     fld('p_first', 'First name') + fld('p_last', 'Last name') + sel('p_gender', 'Gender', ['Male', 'Female']) +
     sel('p_age', stu ? 'Age group' : 'Age group you teach', AG, true) +
     (stu ? '<div class="mu">Your age group decides which tests you can see. If you change it, you will see the tests of your new age group, and tests you already took stay in your results.</div>' : '') +
     (ageLock() ? '<div class="mu"><b>Note:</b> you can change your age group only once a month. You changed it recently, so the next change is possible after ' + ageLock() + '.</div>' : (me.role === 'student' || me.role === 'tutor' ? '<div class="mu"><b>Note:</b> after you change your age group you cannot change it again for a month.</div>' : '')) +
     (stu && F.p_age === '4-5' ? fld('p_guardian', 'Parent / guardian full name') : '') +
-    fld('p_province', 'Province') + fld('p_zone', 'Zone') + (stu ? '' : fld('p_parish', 'Parish')) + fld('p_phone', 'Phone number', 'tel') +
+    fld('p_province', 'Province') + fld('p_zone', 'Zone') + (stu ? '<label>Parish (optional; shown to members in the chat)</label><input data-k="p_parish" maxlength="120" value="' + esc(F.p_parish) + '">' : fld('p_parish', 'Parish')) + fld('p_phone', 'Phone number', 'tel') +
     noteH() + '<div style="margin-top:12px"><button class="btn" data-a="saveprofile"' + (busy ? ' disabled' : '') + '>Save changes</button></div></div>';
   return h;
 };
@@ -407,6 +409,7 @@ ACT.send = async () => {
 
 /* ---------- wiring ---------- */
 if (window.STAFF) { Object.assign(V, window.STAFF.views || {}); Object.assign(ACT, window.STAFF.acts || {}); Object.assign(LOAD, window.STAFF.load || {}); }
+if (window.CHAT) { Object.assign(V, window.CHAT.views); Object.assign(ACT, window.CHAT.acts); Object.assign(LOAD, window.CHAT.load); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const f = ACT[b.dataset.a]; if (f) { e.preventDefault(); f(b.dataset, b); } });
 function onIn(e) {
   const t = e.target;
