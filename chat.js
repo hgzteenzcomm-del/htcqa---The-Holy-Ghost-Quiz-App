@@ -8,7 +8,7 @@
   const AUDS = {all: 'All users', teen: 'Ages 4–19', adult: 'YAYA and Adult'};
   const ROLE = {admin: 'Admin', tutor: 'Tutor', student: ''};
   const C = {st: null, room: null, msgs: [], last: 0, joined: false, unread: 0, n: 0, polling: false, sending: false, warn: '',
-    notices: [], threads: [], sent: [], flags: [], muted: [], cf: null, msg: null, sure: null, focus: false, editing: 0};
+    notices: [], threads: [], sent: [], flags: [], muted: [], cf: null, msg: null, sure: null, focus: false, editing: 0, replyTo: null};
   const $c = s => document.querySelector(s);
   const isAd = () => me && (me.role === 'super' || me.role === 'coadmin');
   const ce = e => { const m = (e && e.message) || ''; return /^(Invalid word|Not allowed|Choose who|Write a message|Join the group|Too many messages)/.test(m) ? m : 'Something went wrong. Please try again.'; };
@@ -19,6 +19,10 @@
   };
   const dtm = x => new Date(x).toLocaleString('en-GB', {day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'});
   const hue = n => { let x = 0; for (const c of String(n)) x = (x * 31 + c.charCodeAt(0)) % 360; return x; };
+  const snip = t => { t = String(t || '').replace(/\s+/g, ' '); return t.length > 90 ? t.slice(0, 90) + '…' : t; };
+  const quoteH = m => !m.reply_to ? '' : m.r_name
+    ? '<button class="cq q-' + m.r_role + '" data-a="cgoto" data-v="' + m.reply_to + '"><b>' + esc(m.r_name) + '</b><span>' + esc(snip(m.r_body)) + '</span></button>'
+    : '<div class="cq gone"><span>↩ The original message was deleted</span></div>';
   const msgNote = () => C.msg ? '<div class="' + (C.msg.k === 'ok' ? 'ok2' : 'err') + '">' + esc(C.msg.s) + '</div>' : '';
   const ok = s => { C.msg = {k: 'ok', s: s}; }, bad = s => { C.msg = {k: 'err', s: s}; };
 
@@ -42,9 +46,9 @@
       if (day !== prevDay) { h += '<div class="cday"><span>' + esc(day) + '</span></div>'; prevDay = day; prevU = ''; }
       const first = m.user_id !== prevU || t - prevT > 5 * 60000; prevU = m.user_id; prevT = t;
       const del = mine || isAd();
-      h += '<div class="cm r-' + m.role + (mine ? ' me' : '') + (first ? ' first' : '') + '">' + (mine ? '' : first ? '<div class="cavs" style="--h:' + hue(m.name) + '">' + esc(m.name.charAt(0).toUpperCase()) + '</div>' : '<div class="cavs sp"></div>') + '<div class="cb">' +
+      h += '<div class="cm r-' + m.role + (mine ? ' me' : '') + (first ? ' first' : '') + '" data-mid="' + m.id + '">' + (mine ? '' : first ? '<div class="cavs" style="--h:' + hue(m.name) + '">' + esc(m.name.charAt(0).toUpperCase()) + '</div>' : '<div class="cavs sp"></div>') + '<div class="cb">' +
         (first ? '<div class="chd"><button class="cn" data-a="cprof" data-v="' + esc(m.user_id) + '">' + esc(m.name) + '</button>' + (ROLE[m.role] ? '<span class="crole">' + ROLE[m.role] + '</span>' : '') + '</div>' : '') +
-        '<div class="ct">' + esc(m.body) + '</div><div class="cmeta">' + (mine ? '<button class="cdel" data-a="cedit" data-v="' + m.id + '">Edit</button>' : '') + (del ? '<button class="cdel" data-a="cdel" data-v="' + m.id + '">' + (C.sure === m.id ? 'Tap again to delete' : 'Delete') + '</button>' : '') + '<span>' + (m.edited_at ? 'edited · ' : '') + hm(m.created_at) + '</span></div></div></div>';
+        quoteH(m) + '<div class="ct">' + esc(m.body) + '</div><div class="cmeta"><button class="cdel" data-a="creply" data-v="' + m.id + '">Reply</button>' + (mine ? '<button class="cdel" data-a="cedit" data-v="' + m.id + '">Edit</button>' : '') + (del ? '<button class="cdel" data-a="cdel" data-v="' + m.id + '">' + (C.sure === m.id ? 'Tap again to delete' : 'Delete') + '</button>' : '') + '<span>' + (m.edited_at ? 'edited · ' : '') + hm(m.created_at) + '</span></div></div></div>';
     });
     return h || '<div class="cday"><span>No messages yet. Say hello! 👋</span></div>';
   }
@@ -89,7 +93,7 @@
     return '<div class="chat t-' + k + '"><div class="chead"><button class="cback" data-a="cback" aria-label="Back">←</button><div class="cav">' + r.icon + '</div>' +
       '<div style="flex:1;min-width:0"><div class="ctitle">' + r.name + '</div><div class="csub">' + (info.members || 0) + ' member' + (info.members === 1 ? '' : 's') + ' · tap a name to see who it is</div></div>' +
       '<button class="cleave" data-a="cleave">' + (F.c_leave ? 'Tap again to leave' : 'Leave') + '</button></div>' +
-      '<div class="cmsgs" id="cmsgs">' + bubbles() + '</div>' + warnH() + '<div class="cedit" id="cedit"' + (C.editing ? '' : ' hidden') + '>✏️ Editing your message <button data-a="ceditx">Cancel</button></div>' +
+      '<div class="cmsgs" id="cmsgs">' + bubbles() + '</div>' + warnH() + '<div class="cedit creply" id="creply"' + (C.replyTo ? '' : ' hidden') + '>' + (C.replyTo ? replyBanner() : '') + '</div><div class="cedit" id="cedit"' + (C.editing ? '' : ' hidden') + '>✏️ Editing your message <button data-a="ceditx">Cancel</button></div>' +
       '<div class="ccomp"><input id="cin" data-k="c_text" maxlength="500" autocomplete="off" placeholder="Type a message" value="' + esc(F.c_text || '') + '"><button class="csend" data-a="csend" aria-label="Send">' + (C.editing ? '✔' : '➤') + '</button></div></div>' + msgNote();
   }
   const views = {};
@@ -113,12 +117,12 @@
 
   const acts = {};
   acts.copen = async d => {
-    C.room = d.v; C.msg = null; C.warn = ''; C.focus = false; C.n = 0; C.editing = 0; F.c_text = ''; F.c_agree = false; F.c_leave = false;
+    C.room = d.v; C.msg = null; C.warn = ''; C.focus = false; C.n = 0; C.editing = 0; C.replyTo = null; F.c_text = ''; F.c_agree = false; F.c_leave = false;
     const r = roomInfo(d.v); C.joined = !!(r && r.joined);
     if (C.joined) { try { await loadMsgs(); } catch (e) { C.msgs = []; } }
     R();
   };
-  acts.cback = async () => { C.room = null; C.editing = 0; C.msg = null; await status(); R(); };
+  acts.cback = async () => { C.room = null; C.editing = 0; C.replyTo = null; C.msg = null; await status(); R(); };
   acts.cjoin = async () => {
     if (!F.c_agree) { bad('Please tick the box to join.'); return R(); }
     const r = await sb.rpc('chat_join', {p_room: C.room}); if (r.error) { bad(ce(r.error)); return R(); }
@@ -129,6 +133,41 @@
     F.c_leave = false; const r = await sb.rpc('chat_leave', {p_room: C.room}); if (r.error) { bad(ce(r.error)); return R(); }
     C.room = null; C.joined = false; C.msgs = []; await status(); ok('You have left the group. You can join again any time.'); R();
   };
+  const replyBanner = () => '<span>↩ Replying to <b>' + esc(C.replyTo.name) + '</b>: ' + esc(snip(C.replyTo.body)) + '</span><button data-a="creplyx" aria-label="Cancel reply">✕</button>';
+  function setReply(id) {
+    const m = C.msgs.find(x => x.id === +id); if (!m) return;
+    if (C.editing) acts.ceditx();
+    C.replyTo = {id: m.id, name: m.name, body: m.body}; C.focus = true;
+    const b = $c('#creply'); if (b) { b.innerHTML = replyBanner(); b.hidden = false; }
+    const i = $c('#cin'); if (i) i.focus(); warn('');
+  }
+  function clearReply() { C.replyTo = null; const b = $c('#creply'); if (b) { b.hidden = true; b.innerHTML = ''; } }
+  acts.creply = d => setReply(d.v);
+  acts.creplyx = () => clearReply();
+  acts.cgoto = d => {
+    const el = $c('#cmsgs [data-mid="' + d.v + '"]'); if (!el) { warn('That message is further up in the chat.'); return; }
+    el.scrollIntoView({block: 'center', behavior: 'smooth'}); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1400);
+  };
+  /* swipe a message to the right to reply (phones); the Reply link does the same on a computer */
+  (function () {
+    let st = null;
+    document.addEventListener('touchstart', e => {
+      const row = e.target.closest && e.target.closest('#cmsgs .cm'); if (!row || e.touches.length !== 1) { st = null; return; }
+      st = {row: row, x: e.touches[0].clientX, y: e.touches[0].clientY, on: false, id: row.getAttribute('data-mid')};
+    }, {passive: true});
+    document.addEventListener('touchmove', e => {
+      if (!st) return; const t = e.touches[0], dx = t.clientX - st.x, dy = t.clientY - st.y;
+      if (!st.on) { if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { st = null; return; } if (dx > 12 && dx > Math.abs(dy)) st.on = true; else return; }
+      const mv = Math.max(0, Math.min(dx, 80)), b = st.row.querySelector('.cb'); st.row.classList.toggle('arm', mv > 55);
+      if (b) { b.style.transition = 'none'; b.style.transform = 'translateX(' + mv + 'px)'; }
+    }, {passive: true});
+    const end = () => {
+      if (!st) return; const row = st.row, b = row.querySelector('.cb'), go = row.classList.contains('arm'), id = st.id; st = null;
+      row.classList.remove('arm'); if (b) { b.style.transition = 'transform .18s'; b.style.transform = ''; }
+      if (go) setReply(id);
+    };
+    document.addEventListener('touchend', end, {passive: true}); document.addEventListener('touchcancel', end, {passive: true});
+  })();
   function warn(s) { C.warn = s; const w = $c('#cwarn'); if (w) { w.textContent = s; w.hidden = !s; } }
   function after(r) {
     const s = r.data && r.data.s;
@@ -140,7 +179,7 @@
   function endEdit() { C.editing = 0; const b = $c('#cedit'); if (b) b.hidden = true; const sb2 = $c('.csend'); if (sb2) sb2.textContent = '➤'; }
   acts.cedit = d => {
     const m = C.msgs.find(x => x.id === +d.v); if (!m) return;
-    C.editing = m.id; F.c_text = m.body; C.focus = true; const i = $c('#cin'); if (i) { i.value = m.body; i.focus(); }
+    clearReply(); C.editing = m.id; F.c_text = m.body; C.focus = true; const i = $c('#cin'); if (i) { i.value = m.body; i.focus(); }
     const b = $c('#cedit'); if (b) b.hidden = false; const sb2 = $c('.csend'); if (sb2) sb2.textContent = '✔'; warn('');
   };
   acts.ceditx = () => { F.c_text = ''; const i = $c('#cin'); if (i) i.value = ''; endEdit(); warn(''); };
@@ -156,9 +195,9 @@
         } else after(r);
         return;
       }
-      const r = await sb.rpc('chat_send', {p_room: C.room, p_body: t});
+      const r = await sb.rpc('chat_send', {p_room: C.room, p_body: t, p_reply: C.replyTo ? C.replyTo.id : null});
       if (r.error) { warn('Could not send. Please try again.'); return; }
-      if (r.data && r.data.s === 'ok') { F.c_text = ''; const i = $c('#cin'); if (i) { i.value = ''; i.focus(); } warn(''); await poll(true); }
+      if (r.data && r.data.s === 'ok') { F.c_text = ''; clearReply(); const i = $c('#cin'); if (i) { i.value = ''; i.focus(); } warn(''); await poll(true); }
       else after(r);
     } finally { C.sending = false; }
   };
@@ -279,6 +318,6 @@
     views: views, acts: acts, load: load,
     unread: () => C.unread,
     start: () => { C.unread = 0; status(); },
-    reset: () => { closeCard(); Object.assign(C, {st: null, room: null, msgs: [], last: 0, joined: false, unread: 0, notices: [], cf: null, msg: null, warn: ''}); }
+    reset: () => { closeCard(); Object.assign(C, {replyTo: null, st: null, room: null, msgs: [], last: 0, joined: false, unread: 0, notices: [], cf: null, msg: null, warn: ''}); }
   };
 })();
